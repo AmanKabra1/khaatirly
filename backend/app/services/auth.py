@@ -1,0 +1,82 @@
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.core import security
+from app.core.db import tenant_session
+from app.core.errors import SignInFailed
+from app.core.security import Principal, RateLimit
+from app.models import RefreshToken, Restaurant, Staff
+from app.repositories import staff as staff_repo
+from app.repositories.lookup import restaurant_for
+from app.schemas.auth import Tokens
+
+REFRESH_LIFE = timedelta(days=14)
+attempts = RateLimit(tries=8, seconds=60)
+# Checked when there is no such user, so both failures take the same time.
+_DUMMY_HASH = security.hash_secret("no-such-user")
+
+
+def _tokens(db: Session, member: Staff) -> Tokens:
+    restaurant = db.get_one(Restaurant, member.restaurant_id)
+    refresh = security.new_refresh_token(member.restaurant_id)
+    staff_repo.save_refresh(
+        db,
+        RefreshToken(
+            restaurant_id=member.restaurant_id,
+            staff_id=member.id,
+            digest=security.token_digest(refresh),
+            expires_at=datetime.now(UTC) + REFRESH_LIFE,
+        ),
+    )
+    principal = Principal(member.restaurant_id, member.id, member.role)
+    return Tokens(
+        access_token=security.issue_token(principal),
+        refresh_token=refresh,
+        role=member.role,
+        name=member.name,
+        restaurant_name=restaurant.name,
+        restaurant_code=restaurant.slug,
+    )
+
+
+def _sign_in(restaurant_id: UUID | None, login: str, secret: str, owner: bool) -> Tokens:
+    failed = SignInFailed("Wrong sign-in details")
+    if restaurant_id is None:
+        security.verify_secret(secret, _DUMMY_HASH)
+        raise failed
+    with tenant_session(restaurant_id) as db:
+        member = staff_repo.by_login(db, login)
+        hashed = member.secret_hash if member else _DUMMY_HASH
+        if not security.verify_secret(secret, hashed) or not member:
+            raise failed
+        if (member.role == "owner") != owner:
+            raise failed
+        return _tokens(db, member)
+
+
+def sign_in_owner(email: str, password: str) -> Tokens:
+    email = email.strip().lower()
+    attempts.check(f"owner:{email}")
+    return _sign_in(restaurant_for("owner", email), email, password, owner=True)
+
+
+def sign_in_staff(code: str, login: str, pin: str) -> Tokens:
+    code, login = code.strip().lower(), login.strip().lower()
+    attempts.check(f"staff:{code}:{login}")
+    return _sign_in(restaurant_for("slug", code), login, pin, owner=False)
+
+
+def refresh(token: str) -> Tokens:
+    failed = SignInFailed("Please sign in again")
+    try:
+        restaurant_id = UUID(token.split(".", 1)[0])
+    except ValueError as error:
+        raise failed from error
+    with tenant_session(restaurant_id) as db:
+        staff_id = staff_repo.take_refresh(db, security.token_digest(token), datetime.now(UTC))
+        member = staff_repo.by_id(db, staff_id) if staff_id else None
+        if not member:
+            raise failed
+        return _tokens(db, member)

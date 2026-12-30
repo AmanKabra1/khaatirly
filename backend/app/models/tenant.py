@@ -1,0 +1,48 @@
+from uuid import UUID
+
+from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, Identified
+
+
+class Restaurant(Identified, Base):
+    __tablename__ = "restaurant"
+    __table_args__ = (
+        CheckConstraint("gst_type IN ('regular','composition','unregistered')", name="gst_type"),
+    )
+
+    name: Mapped[str]
+    slug: Mapped[str] = mapped_column(unique=True)
+    gst_type: Mapped[str] = mapped_column(default="unregistered")
+    gstin: Mapped[str | None]
+    upi_id: Mapped[str | None]
+    status: Mapped[str] = mapped_column(default="active")
+
+
+class Staff(Identified, Base):
+    __tablename__ = "staff"
+    __table_args__ = (
+        UniqueConstraint("restaurant_id", "login"),
+        CheckConstraint("role IN ('owner','waiter','kitchen')", name="role"),
+        CheckConstraint("availability IN ('free','busy','off')", name="availability"),
+        Index(
+            "uq_staff_owner_login", "login", unique=True, postgresql_where=text("role = 'owner'")
+        ),
+    )
+
+    restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
+    role: Mapped[str]
+    name: Mapped[str]
+    login: Mapped[str]
+    secret_hash: Mapped[str]
+    availability: Mapped[str] = mapped_column(default="off")
+
+
+class DiningTable(Identified, Base):
+    __tablename__ = "dining_table"
+    __table_args__ = (UniqueConstraint("restaurant_id", "label"),)
+
+    restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
+    label: Mapped[str]
+    qr_token: Mapped[str] = mapped_column(unique=True)

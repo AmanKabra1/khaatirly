@@ -1,0 +1,231 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import QRCode from "qrcode";
+import { staffCall, staffStore } from "../../shared/api/client";
+import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/types";
+import { formatPaise, toPaise } from "../../shared/money";
+import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
+
+type Request = { path: string; method: string; body?: unknown };
+
+function useChange() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ path, ...options }: Request) => staffCall(path, options),
+    onSuccess: () => queries.invalidateQueries(),
+  });
+}
+
+const values = (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  return Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+};
+
+export function OwnerPage() {
+  const [tab, setTab] = useState<"Menu" | "Tables" | "Staff">("Menu");
+  return (
+    <>
+      <div className="mb-4 flex gap-2 print:hidden">
+        {(["Menu", "Tables", "Staff"] as const).map((name) => (
+          <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
+        ))}
+      </div>
+      {tab === "Menu" ? <MenuTab /> : tab === "Tables" ? <TablesTab /> : <StaffTab />}
+    </>
+  );
+}
+
+/** "Cheese 30, Butter 20.50" to add-ons. Returns null if a price is missing. */
+function parseOptions(text: string): Option[] | null {
+  const options: Option[] = [];
+  for (const part of text.split(",").map((p) => p.trim()).filter(Boolean)) {
+    const match = part.match(/^(.+?)\s+([\d.]+)$/);
+    const price = match && toPaise(match[2]);
+    if (!match || price === null) return null;
+    options.push({ name: match[1], price_paise: price });
+  }
+  return options;
+}
+
+function MenuTab() {
+  const menu = useQuery({ queryKey: ["admin-menu"], queryFn: () => staffCall<Menu>("/admin/menu") });
+  const change = useChange();
+  const [editing, setEditing] = useState<Item | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
+  if (!menu.data) return <p>{menu.error?.message ?? "Loading…"}</p>;
+  const { categories, items } = menu.data;
+
+  const saveItem = (event: FormEvent<HTMLFormElement>) => {
+    const form = event.currentTarget;
+    const data = values(event);
+    const price = toPaise(data.price);
+    const options = parseOptions(data.options);
+    if (price === null) return setProblem(new Error("Enter a price such as 240 or 240.50"));
+    if (!options) return setProblem(new Error("Write add-ons like: Cheese 30, Butter 20"));
+    setProblem(null);
+    change.mutate(
+      {
+        path: editing ? `/admin/items/${editing.id}` : "/admin/items",
+        method: editing ? "PUT" : "POST",
+        body: {
+          category_id: data.category_id,
+          name: data.name,
+          description: data.description,
+          price_paise: price,
+          diet: data.diet as Diet,
+          allergens: data.allergens.split(",").map((a) => a.trim()).filter(Boolean),
+          options,
+          sold_out: editing?.sold_out ?? false,
+        },
+      },
+      { onSuccess: () => { form.reset(); setEditing(null); } },
+    );
+  };
+  const remove = (path: string, name: string) =>
+    window.confirm(`Delete ${name}?`) && change.mutate({ path, method: "DELETE" });
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+      <div className="grid content-start gap-4">
+        <Card>
+          <form className="grid gap-2" onSubmit={(e) => {
+            const form = e.currentTarget;
+            const { name } = values(e);
+            change.mutate({ path: "/admin/categories", method: "POST", body: { name, position: categories.length } },
+              { onSuccess: () => form.reset() });
+          }}>
+            <Field label="New category" name="name" required maxLength={60} />
+            <Button>Add category</Button>
+          </form>
+        </Card>
+        {!!categories.length && (
+          <Card>
+            <form key={editing?.id ?? "new"} onSubmit={saveItem} className="grid gap-2">
+              <h2 className="font-bold">{editing ? "Edit item" : "New item"}</h2>
+              <label className="grid gap-1 text-sm font-medium">Category
+                <select name="category_id" defaultValue={editing?.category_id}
+                  className="min-h-11 rounded-lg border border-orange-900/30 bg-white px-2">
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <Field label="Name" name="name" required maxLength={80} defaultValue={editing?.name} />
+              <Field label="Price (₹)" name="price" inputMode="decimal" required
+                defaultValue={editing ? editing.price_paise / 100 : ""} />
+              <label className="grid gap-1 text-sm font-medium">Food type
+                <select name="diet" defaultValue={editing?.diet ?? "veg"}
+                  className="min-h-11 rounded-lg border border-orange-900/30 bg-white px-2">
+                  <option value="veg">Veg</option><option value="jain">Jain</option>
+                  <option value="egg">Egg</option><option value="nonveg">Non-veg</option>
+                </select>
+              </label>
+              <Field label="Description" name="description" maxLength={300} defaultValue={editing?.description} />
+              <Field label="Allergens (comma separated)" name="allergens" defaultValue={editing?.allergens.join(", ")} />
+              <Field label="Add-ons (Cheese 30, Butter 20)" name="options"
+                defaultValue={editing?.options.map((o) => `${o.name} ${o.price_paise / 100}`).join(", ")} />
+              <ErrorText error={problem ?? change.error} />
+              <Button disabled={change.isPending}>{editing ? "Save" : "Add item"}</Button>
+              {editing && <Button type="button" quiet onClick={() => setEditing(null)}>Stop editing</Button>}
+            </form>
+          </Card>
+        )}
+      </div>
+      <div className="grid content-start gap-6">
+        <ErrorText error={change.error} />
+        {categories.map((category) => (
+          <section key={category.id}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold">{category.name}</h2>
+              <Button quiet onClick={() => remove(`/admin/categories/${category.id}`, category.name)}>Delete category</Button>
+            </div>
+            {items.filter((i) => i.category_id === category.id).map((item) => (
+              <Card key={item.id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span><DietMark diet={item.diet} /> <strong>{item.name}</strong> · {formatPaise(item.price_paise)}</span>
+                <span className="flex gap-2">
+                  <Button quiet={!item.sold_out} onClick={() => change.mutate({
+                    path: `/admin/items/${item.id}`, method: "PUT", body: { ...item, sold_out: !item.sold_out },
+                  })}>{item.sold_out ? "Sold out" : "Available"}</Button>
+                  <Button quiet onClick={() => setEditing(item)}>Edit</Button>
+                  <Button quiet onClick={() => remove(`/admin/items/${item.id}`, item.name)}>Delete</Button>
+                </span>
+              </Card>
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function QrCard({ table, name }: { table: Table; name: string }) {
+  const [image, setImage] = useState("");
+  const link = `${location.origin}/t/${table.qr_token}`;
+  useEffect(() => {
+    void QRCode.toDataURL(link, { width: 400, margin: 1 }).then(setImage);
+  }, [link]);
+  return (
+    <Card className="break-inside-avoid text-center">
+      <p className="font-bold">{name} · {table.label}</p>
+      {image && <img src={image} alt={`QR code for table ${table.label}`} className="mx-auto w-full max-w-48" />}
+      <p className="text-sm">Scan to order</p>
+      <a href={link} className="text-xs underline print:hidden">Open guest page</a>
+    </Card>
+  );
+}
+
+function TablesTab() {
+  const tables = useQuery({ queryKey: ["tables"], queryFn: () => staffCall<Table[]>("/floor/tables") });
+  const change = useChange();
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  return (
+    <>
+      {local && (
+        <p className="mb-3 rounded-lg bg-amber-100 p-3 text-sm print:hidden">
+          These QR codes point to this computer only. To scan with a phone, open this page using the
+          computer's network address.
+        </p>
+      )}
+      <form className="mb-4 flex flex-wrap items-end gap-2 print:hidden" onSubmit={(e) => {
+        const form = e.currentTarget;
+        const { label } = values(e);
+        change.mutate({ path: "/admin/tables", method: "POST", body: { label } }, { onSuccess: () => form.reset() });
+      }}>
+        <Field label="New table name" name="label" required maxLength={20} />
+        <Button>Add table</Button>
+        <Button type="button" quiet onClick={() => window.print()}>Print QR cards</Button>
+      </form>
+      <ErrorText error={tables.error ?? change.error} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {tables.data?.map((t) => <QrCard key={t.id} table={t} name={staffStore.read()?.restaurant_name ?? ""} />)}
+      </div>
+    </>
+  );
+}
+
+function StaffTab() {
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => staffCall<Staff[]>("/admin/staff") });
+  const change = useChange();
+  return (
+    <div className="grid max-w-md gap-3">
+      <p className="text-sm">Kitchen staff sign in with restaurant code <strong>{staffStore.read()?.restaurant_code}</strong>.</p>
+      <Card>
+        <form className="grid gap-2" onSubmit={(e) => {
+          const form = e.currentTarget;
+          change.mutate({ path: "/admin/staff", method: "POST", body: values(e) }, { onSuccess: () => form.reset() });
+        }}>
+          <Field label="Name" name="name" required maxLength={60} />
+          <Field label="Login name (small letters)" name="login" required pattern="[a-z0-9._\-]{2,30}" autoCapitalize="none" />
+          <Field label="6-digit PIN" name="pin" required pattern="\d{6}" inputMode="numeric" />
+          <ErrorText error={change.error} />
+          <Button>Add kitchen staff</Button>
+        </form>
+      </Card>
+      {staff.data?.map((member) => (
+        <Card key={member.id} className="flex items-center justify-between">
+          <span><strong>{member.name}</strong> · {member.login}</span>
+          <Button quiet onClick={() => window.confirm(`Remove ${member.name}?`) &&
+            change.mutate({ path: `/admin/staff/${member.id}`, method: "DELETE" })}>Remove</Button>
+        </Card>
+      ))}
+    </div>
+  );
+}

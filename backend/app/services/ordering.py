@@ -1,0 +1,169 @@
+from hmac import compare_digest
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.core import security
+from app.core.db import tenant_session
+from app.core.errors import Conflict, NotFound, SignInFailed, TooManyTries
+from app.core.security import Principal, RateLimit
+from app.models import DiningTable, MenuItem, Order, OrderItem, Restaurant, TableSession
+from app.repositories import menu as menu_repo
+from app.repositories import ordering as order_repo
+from app.repositories.lookup import restaurant_for
+from app.schemas.ordering import (
+    GuestSession,
+    LineIn,
+    LineOut,
+    OrderIn,
+    OrderOut,
+    PlacedOrder,
+)
+
+MAX_PIN_FAILURES = 10
+joins = RateLimit(tries=10, seconds=60)
+orders_per_table = RateLimit(tries=6, seconds=60)
+
+NEXT: dict[str, set[str]] = {
+    "placed": {"accepted", "cancelled"},
+    "accepted": {"cooking", "cancelled"},
+    "cooking": {"ready", "cancelled"},
+    "ready": {"served"},
+    "served": set(),
+    "cancelled": set(),
+}
+
+
+def join_table(qr_token: str, pin: str) -> GuestSession:
+    joins.check(qr_token)
+    restaurant_id = restaurant_for("qr", qr_token)
+    if not restaurant_id:
+        raise NotFound("This QR code is not valid")
+    with tenant_session(restaurant_id) as db:
+        table = order_repo.table_by_qr(db, qr_token)
+        current = order_repo.live_session_for_table(db, table.id)
+        if not current:
+            raise Conflict("Ask the staff to open this table")
+        if current.failed_pins >= MAX_PIN_FAILURES:
+            raise TooManyTries("This table is locked. Ask the staff for help")
+        if compare_digest(current.pin, pin):
+            principal = Principal(restaurant_id, current.id, "guest")
+            return GuestSession(
+                token=security.issue_token(principal),
+                table=table.label,
+                restaurant_name=db.get_one(Restaurant, restaurant_id).name,
+            )
+        current.failed_pins += 1
+    # Raised after the block so the failure count is committed.
+    raise SignInFailed("Wrong table PIN")
+
+
+def require_open_session(db: Session, session_id: UUID) -> TableSession:
+    current = db.get(TableSession, session_id, with_for_update=True)
+    if not current or current.status != "open":
+        raise SignInFailed("This table is closed. Ask the staff for a new PIN")
+    return current
+
+
+def price_line(item: MenuItem | None, line: LineIn) -> tuple[int, list[str]]:
+    """Unit price from the database. The phone never sends prices."""
+    if item is None:
+        raise Conflict("An item is no longer on the menu")
+    if item.sold_out:
+        raise Conflict(f"{item.name} is sold out")
+    available = {o["name"]: o["price_paise"] for o in item.options}
+    chosen = list(dict.fromkeys(line.options))
+    if any(name not in available for name in chosen):
+        raise Conflict(f"An add-on for {item.name} has changed")
+    return item.price_paise + sum(available[name] for name in chosen), chosen
+
+
+def order_out(order: Order, table: str | None = None) -> OrderOut:
+    lines = [
+        LineOut(
+            name=i.name_snapshot,
+            qty=i.qty,
+            options=i.options_snapshot,
+            note=i.note,
+            unit_price_paise=i.price_snapshot,
+        )
+        for i in order.items
+    ]
+    return OrderOut(
+        id=order.id,
+        status=order.status,
+        created_at=order.created_at,
+        lines=lines,
+        total_paise=sum(x.unit_price_paise * x.qty for x in lines),
+        cancel_reason=order.cancel_reason,
+        table=table,
+    )
+
+
+def wait_minutes(active_orders: int) -> int:
+    """A rough guess until real preparation times are collected."""
+    return min(10 + 3 * active_orders, 60)
+
+
+def place_order(restaurant_id: UUID, session_id: UUID, data: OrderIn) -> PlacedOrder:
+    with tenant_session(restaurant_id) as db:
+        # Locks the table session, so a double tap waits and then finds the first order.
+        require_open_session(db, session_id)
+        order = order_repo.order_by_key(db, session_id, data.idempotency_key)
+        if not order:
+            orders_per_table.check(str(session_id))
+            items = menu_repo.items_by_id(db, {line.item_id for line in data.lines})
+            order = Order(
+                restaurant_id=restaurant_id,
+                session_id=session_id,
+                idempotency_key=data.idempotency_key,
+            )
+            for position, line in enumerate(data.lines):
+                item = items.get(line.item_id)
+                price, options = price_line(item, line)
+                order.items.append(
+                    OrderItem(
+                        restaurant_id=restaurant_id,
+                        menu_item_id=item.id,
+                        position=position,
+                        name_snapshot=item.name,
+                        price_snapshot=price,
+                        options_snapshot=options,
+                        qty=line.qty,
+                        note=line.note.strip(),
+                    )
+                )
+            db.add(order)
+            db.flush()
+        table = db.get_one(DiningTable, db.get_one(TableSession, session_id).table_id)
+        return PlacedOrder(
+            **order_out(order, table.label).model_dump(),
+            wait_minutes=wait_minutes(order_repo.active_order_count(db)),
+        )
+
+
+def session_orders(restaurant_id: UUID, session_id: UUID) -> list[OrderOut]:
+    with tenant_session(restaurant_id) as db:
+        require_open_session(db, session_id)
+        return [order_out(o) for o in order_repo.orders_of_session(db, session_id)]
+
+
+def kitchen_orders(restaurant_id: UUID) -> list[OrderOut]:
+    with tenant_session(restaurant_id) as db:
+        return [order_out(o, label) for o, label in order_repo.kitchen_orders(db)]
+
+
+def change_status(restaurant_id: UUID, order_id: UUID, new: str, reason: str) -> UUID:
+    """Returns the table session, so its phones can be told."""
+    with tenant_session(restaurant_id) as db:
+        order = db.get(Order, order_id)
+        if not order:
+            raise NotFound("Order not found")
+        if new not in NEXT[order.status]:
+            raise Conflict(f"An order that is {order.status} cannot become {new}")
+        if new == "cancelled" and not reason.strip():
+            raise Conflict("Give a reason for cancelling")
+        saved_reason = reason.strip() if new == "cancelled" else None
+        if not order_repo.move_order(db, order_id, order.status, new, saved_reason):
+            raise Conflict("Someone else just changed this order")
+        return order.session_id

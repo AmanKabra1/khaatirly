@@ -1,0 +1,30 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: docker compose -f ../infra/docker-compose.yml up -d --wait
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run alembic upgrade head
+      - run: uv run pytest
+  javascript:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { dir: [web, realtime] } }
+    defaults: { run: { working-directory: "${{ matrix.dir }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm test
+      - if: matrix.dir == 'web'
+        run: npm run build
+      - if: matrix.dir == 'realtime'
+        run: npm run typecheck

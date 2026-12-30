@@ -1,0 +1,3 @@
+# Copy to .dev.vars. Must match backend/.env.
+JWT_SECRET=local-dev-secret-change-before-deploying
+PUBLISH_SECRET=local-publish-secret

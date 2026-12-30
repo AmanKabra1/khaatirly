@@ -1,0 +1,49 @@
+import { useState, type FormEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
+import { call, staffStore } from "../../shared/api/client";
+import type { Tokens } from "../../shared/api/types";
+import { Button, ErrorText, Field } from "../../shared/ui";
+
+export function LoginPage() {
+  const navigate = useNavigate();
+  const [owner, setOwner] = useState(true);
+  const signIn = useMutation({
+    mutationFn: (body: Record<string, FormDataEntryValue>) =>
+      call<Tokens>(owner ? "/auth/owner" : "/auth/staff", { method: "POST", body }),
+    onSuccess: (tokens) => {
+      staffStore.write(tokens);
+      void navigate(tokens.role === "owner" ? "/owner" : "/kitchen");
+    },
+  });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    signIn.mutate(Object.fromEntries(new FormData(event.currentTarget)));
+  };
+
+  return (
+    <main className="mx-auto grid min-h-dvh max-w-sm content-center gap-4 p-6">
+      <h1 className="text-3xl font-bold">Khaatirly</h1>
+      <div className="flex gap-2">
+        <Button quiet={!owner} onClick={() => setOwner(true)}>Owner</Button>
+        <Button quiet={owner} onClick={() => setOwner(false)}>Kitchen staff</Button>
+      </div>
+      <form key={String(owner)} onSubmit={submit} className="grid gap-3">
+        {owner ? (
+          <>
+            <Field label="Email" name="email" type="email" required />
+            <Field label="Password" name="password" type="password" required />
+          </>
+        ) : (
+          <>
+            <Field label="Restaurant code" name="restaurant_code" autoCapitalize="none" required />
+            <Field label="Login name" name="login" autoCapitalize="none" required />
+            <Field label="PIN" name="pin" type="password" inputMode="numeric" required />
+          </>
+        )}
+        <ErrorText error={signIn.error} />
+        <Button disabled={signIn.isPending}>Sign in</Button>
+      </form>
+    </main>
+  );
+}

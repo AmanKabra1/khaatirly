@@ -1,0 +1,53 @@
+import { useState, type FormEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useParams } from "react-router";
+import { call } from "../../shared/api/client";
+import type { GuestSession } from "../../shared/api/types";
+import { Button, ErrorText, Field } from "../../shared/ui";
+import { TableMenu } from "./TableMenu";
+
+export function GuestPage() {
+  const { qr = "" } = useParams();
+  const key = `khaatirly.table.${qr}`;
+  const [session, setSession] = useState<GuestSession | null>(() =>
+    JSON.parse(localStorage.getItem(key) ?? "null"),
+  );
+  const [pin, setPin] = useState("");
+  const join = useMutation({
+    mutationFn: () =>
+      call<GuestSession>("/guest/sessions", { method: "POST", body: { qr_token: qr, pin } }),
+    onSuccess: (joined) => {
+      localStorage.setItem(key, JSON.stringify(joined));
+      setSession(joined);
+    },
+  });
+
+  if (session) {
+    return (
+      <TableMenu
+        session={session}
+        onEnded={() => {
+          localStorage.removeItem(key);
+          setPin("");
+          join.reset();
+          setSession(null);
+        }}
+      />
+    );
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    join.mutate();
+  };
+  return (
+    <form onSubmit={submit} className="mx-auto grid min-h-dvh max-w-sm content-center gap-4 p-6">
+      <h1 className="text-3xl font-bold">Welcome</h1>
+      <p>Ask the staff for your table PIN.</p>
+      <Field label="Table PIN" inputMode="numeric" pattern="\d{4}" maxLength={4} required
+        value={pin} onChange={(e) => setPin(e.target.value)} />
+      <ErrorText error={join.error} />
+      <Button disabled={join.isPending}>See the menu</Button>
+    </form>
+  );
+}

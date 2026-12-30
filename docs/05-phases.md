@@ -1,0 +1,41 @@
+# Build phases
+
+Each phase ends deployed and tested. The next one starts after its "done when" test passes.
+
+| Phase | Builds | Done when |
+|---|---|---|
+| 0. Foundation | Repo, local Docker, database migrations, CI, empty deploys of API, hub and web | A health check works on the live URLs |
+| 1. Menu and ordering | Owner sign-in, menu and tables, QR cards, table PIN, guest menu and cart, kitchen screen | A real phone order appears on the kitchen screen |
+| 2. Waiter and billing | Free/busy, task dispatch, GST bill, PDF, UPI QR, payment confirmation, super admin basics | One full meal from scan to paid bill, with two waiters |
+| 3. Pilot | PWA polish, all screen sizes, Hindi, error handling, backups, monitoring | One real restaurant runs for two weeks with no lost order |
+| 4. Games | Lobby, Guess the Dish, Price Is Close, rewards, owner controls | Two tables finish a match on separate phones |
+| 5. AI and extras | Menu photo import, suggestions, split bill, reports, feedback | An owner imports a real menu and publishes after review |
+| 6. Growth | Marketing site, Search Console, Google Ads, Play Store app, plans and billing | Site indexed; app listed |
+
+## Tests in every phase
+
+- Unit tests for prices, tax, invoice numbering and dispatch.
+- Integration tests against real PostgreSQL, including one restaurant trying to read another's data.
+- Two people placing and accepting at the same time.
+- Browser test (Playwright) of the guest flow at phone, tablet and desktop widths.
+
+## Before Phase 1
+
+- [ ] Owner approves the BRD and the open decisions in the README.
+- [ ] Talk to 5 restaurant owners or waiters and note what slows them down.
+- [ ] Get one real paper menu and one sample bill from the pilot restaurant.
+- [ ] Sketch the guest, kitchen and waiter screens.
+
+## Phase 1 status (2026-12-30)
+
+Built and tested on a local computer. A browser test placed an order from a 320px phone view and it reached the kitchen screen. Still to do before the "done when" test: a real phone, and deployment.
+
+Differences from the plan, to revisit:
+
+- Each phone has its own cart; orders join the same table. A shared cart is not built.
+- Item photos are not built.
+- Live events are sent after saving, without an outbox. Screens also refresh every 10 to 30 seconds.
+- The table PIN is stored readable so staff can see it again. It lasts only while the table is open, and 10 wrong tries lock it.
+- The web app's API types are written by hand, not generated.
+- Sign-in tokens are kept in the browser's local storage.
+- The order table is named `customer_order`. Staff sign-in is `POST /v1/auth/owner` and `/v1/auth/staff`.

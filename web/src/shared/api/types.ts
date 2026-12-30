@@ -1,0 +1,37 @@
+export type Diet = "veg" | "nonveg" | "egg" | "jain";
+export type OrderStatus = "placed" | "accepted" | "cooking" | "ready" | "served" | "cancelled";
+
+export interface Option { name: string; price_paise: number }
+export interface Category { id: string; name: string; position: number }
+export interface Item {
+  id: string;
+  category_id: string;
+  name: string;
+  description: string;
+  price_paise: number;
+  diet: Diet;
+  allergens: string[];
+  options: Option[];
+  sold_out: boolean;
+}
+export interface Menu { restaurant_name: string; categories: Category[]; items: Item[] }
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  created_at: string;
+  total_paise: number;
+  cancel_reason: string | null;
+  table: string | null;
+  lines: { name: string; qty: number; options: string[]; note: string; unit_price_paise: number }[];
+}
+export interface Table { id: string; label: string; qr_token: string; pin: string | null }
+export interface Staff { id: string; name: string; login: string; role: string }
+export interface Tokens {
+  access_token: string;
+  refresh_token: string;
+  role: "owner" | "kitchen" | "waiter";
+  name: string;
+  restaurant_name: string;
+  restaurant_code: string;
+}
+export interface GuestSession { token: string; table: string; restaurant_name: string }

@@ -1,0 +1,38 @@
+from uuid import UUID
+
+from fastapi import APIRouter, BackgroundTasks
+
+from app.api.deps import Kitchen
+from app.integrations import hub
+from app.schemas.ordering import OrderOut, StatusChange, TableOut
+from app.services import management, ordering
+
+router = APIRouter()
+
+
+@router.get("/kitchen/orders", response_model=list[OrderOut])
+def orders(staff: Kitchen):
+    return ordering.kitchen_orders(staff.restaurant_id)
+
+
+@router.patch("/orders/{order_id}/status", status_code=204)
+def change(order_id: UUID, body: StatusChange, staff: Kitchen, later: BackgroundTasks):
+    session_id = ordering.change_status(staff.restaurant_id, order_id, body.status, body.reason)
+    later.add_task(hub.publish, staff.restaurant_id, "order.status", session_id)
+
+
+@router.get("/floor/tables", response_model=list[TableOut])
+def tables(staff: Kitchen):
+    return management.tables(staff.restaurant_id)
+
+
+@router.post("/floor/tables/{table_id}/open")
+def open_table(table_id: UUID, staff: Kitchen) -> dict[str, str]:
+    return {"pin": management.open_table(staff.restaurant_id, table_id)}
+
+
+@router.post("/floor/tables/{table_id}/close", status_code=204)
+def close_table(table_id: UUID, staff: Kitchen, later: BackgroundTasks):
+    session_id = management.close_table(staff.restaurant_id, table_id)
+    if session_id:
+        later.add_task(hub.publish, staff.restaurant_id, "table.closed", session_id)

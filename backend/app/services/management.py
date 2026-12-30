@@ -44,17 +44,19 @@ def save_category(restaurant_id: UUID, data: CategoryIn, key: UUID | None = None
 
 
 def delete_category(restaurant_id: UUID, key: UUID) -> None:
-    try:
-        with tenant_session(restaurant_id) as db:
-            db.delete(_found(db, Category, key))
-    except IntegrityError as error:
-        raise Conflict("Move or delete the items in this category first") from error
+    """Hidden rather than removed: old orders still point at its deleted items."""
+    with tenant_session(restaurant_id) as db:
+        category = _found(db, Category, key)
+        if any(item.category_id == key for item in menu_repo.items(db)):
+            raise Conflict("Move or delete the items in this category first")
+        category.archived = True
 
 
 def save_item(restaurant_id: UUID, data: ItemIn, key: UUID | None = None) -> ItemOut:
     with tenant_session(restaurant_id) as db:
         # Foreign keys ignore row-level security, so check the category is ours.
-        _found(db, Category, data.category_id)
+        if _found(db, Category, data.category_id).archived:
+            raise NotFound("Not found")
         row = _found(db, MenuItem, key) if key else MenuItem(restaurant_id=restaurant_id)
         for field, value in data.model_dump().items():
             setattr(row, field, value)

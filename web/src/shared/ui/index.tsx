@@ -4,12 +4,12 @@ import type { Diet } from "../api/types";
 export function Button({ className = "", quiet = false, ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { quiet?: boolean }) {
   const look = quiet
-    ? "border border-orange-900/30 text-orange-950"
-    : "bg-orange-900 text-white";
+    ? "border border-orange-900/25 bg-white text-orange-950 hover:bg-orange-100"
+    : "bg-orange-900 text-white shadow-sm hover:bg-orange-800";
   return (
     <button
       {...props}
-      className={`min-h-11 whitespace-nowrap rounded-lg px-4 font-semibold disabled:opacity-40 ${look} ${className}`}
+      className={`min-h-11 cursor-pointer whitespace-nowrap rounded-xl px-4 font-semibold transition focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${look} ${className}`}
     />
   );
 }
@@ -28,7 +28,7 @@ export function ErrorText({ error }: { error: Error | null | undefined }) {
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-orange-900/15 bg-white p-4 ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-orange-900/10 bg-white p-4 shadow-sm ${className}`}>{children}</div>;
 }
 
 const DIETS: Record<Diet, [string, string]> = {

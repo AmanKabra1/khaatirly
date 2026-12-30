@@ -64,6 +64,8 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
       setCart([]);
       setOrderKey(newKey());
       setWait(order.wait_minutes);
+      // The status is at the top of the page; the button was at the bottom.
+      window.scrollTo({ top: 0, behavior: "smooth" });
       void queries.invalidateQueries({ queryKey: ["orders", token] });
     },
   });
@@ -78,8 +80,10 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
 
   return (
     <main className="mx-auto max-w-2xl p-4 pb-24">
-      <h1 className="text-2xl font-bold">{session.restaurant_name}</h1>
-      <p className="text-sm">Table {session.table}</p>
+      <header className="rounded-2xl bg-gradient-to-br from-orange-900 to-orange-700 p-5 text-white shadow-md">
+        <h1 className="text-2xl font-bold">{session.restaurant_name}</h1>
+        <p className="text-sm opacity-90">Table {session.table}</p>
+      </header>
 
       {!!orders.data?.length && (
         <Card className="mt-4">

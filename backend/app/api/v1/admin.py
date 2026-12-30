@@ -5,8 +5,15 @@ from fastapi import APIRouter, BackgroundTasks
 from app.api.deps import Owner
 from app.integrations import hub
 from app.schemas.menu import CategoryIn, CategoryOut, ItemIn, ItemOut, Menu
+from app.schemas.menu_import import (
+    DraftMenu,
+    ImportRequest,
+    ImportResult,
+    ReaderStatus,
+    ReadRequest,
+)
 from app.schemas.ordering import StaffIn, StaffOut, TableIn, TableOut
-from app.services import management
+from app.services import management, menu_import
 
 router = APIRouter(prefix="/admin")
 
@@ -66,3 +73,20 @@ def add_staff(body: StaffIn, owner: Owner):
 @router.delete("/staff/{key}", status_code=204)
 def remove_staff(key: UUID, owner: Owner):
     management.remove_staff(owner.restaurant_id, key)
+
+
+@router.get("/menu-import", response_model=ReaderStatus)
+def reader_status(owner: Owner):
+    return ReaderStatus(ai=menu_import.ai_available())
+
+
+@router.post("/menu-import/read", response_model=DraftMenu)
+def read_menu_photo(body: ReadRequest, owner: Owner):
+    return menu_import.read(owner.restaurant_id, body)
+
+
+@router.post("/menu-import/publish", response_model=ImportResult)
+def publish_menu(body: ImportRequest, owner: Owner, later: BackgroundTasks):
+    result = menu_import.publish(owner.restaurant_id, body)
+    later.add_task(hub.publish, owner.restaurant_id, "menu.changed")
+    return result

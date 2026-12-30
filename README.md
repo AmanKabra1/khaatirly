@@ -66,6 +66,8 @@ Open http://localhost:5173 and sign in as `owner@demo.test`.
 
 **Try an order:** open a table on the Kitchen screen, scan that table's QR, enter the PIN, and place an order.
 
+**Scan a menu:** Manage, then Menu, then **Scan menu**. Take a photo, choose one, or paste the text. The free reader runs in the browser (the first use downloads its language file). For handwriting and messy pages, put `ANTHROPIC_API_KEY=...` in `backend/.env` to read with Claude AI (paid).
+
 For your own restaurant: `uv run python -m app.cli create-restaurant --name "My Cafe" --code my-cafe --email you@example.com`
 
 Tests: `uv run pytest` in `backend`, `npm test` in `web` and `realtime`.

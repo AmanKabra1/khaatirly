@@ -14,6 +14,7 @@ class Category(Identified, Base):
     restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
     name: Mapped[str]
     position: Mapped[int] = mapped_column(default=0)
+    archived: Mapped[bool] = mapped_column(default=False)
 
 
 class MenuItem(Identified, Base):

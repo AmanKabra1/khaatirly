@@ -5,6 +5,7 @@ import { staffCall, staffStore } from "../../shared/api/client";
 import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/types";
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
+import { ImportMenu } from "./import/ImportMenu";
 
 type Request = { path: string; method: string; body?: unknown };
 
@@ -52,8 +53,10 @@ function MenuTab() {
   const change = useChange();
   const [editing, setEditing] = useState<Item | null>(null);
   const [problem, setProblem] = useState<Error | null>(null);
+  const [scanning, setScanning] = useState(false);
   if (!menu.data) return <p>{menu.error?.message ?? "Loading…"}</p>;
   const { categories, items } = menu.data;
+  if (scanning) return <ImportMenu onClose={() => setScanning(false)} />;
 
   const saveItem = (event: FormEvent<HTMLFormElement>) => {
     const form = event.currentTarget;
@@ -86,6 +89,13 @@ function MenuTab() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+      <Card className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-orange-100 to-amber-50 lg:col-span-2">
+        <div>
+          <h2 className="text-lg font-bold">Have an old or handwritten menu?</h2>
+          <p className="text-sm">Take a photo, check the items, and add them all at once.</p>
+        </div>
+        <Button onClick={() => setScanning(true)}>Scan menu</Button>
+      </Card>
       <div className="grid content-start gap-4">
         <Card>
           <form className="grid gap-2" onSubmit={(e) => {

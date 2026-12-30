@@ -7,7 +7,8 @@ from app.models import Category, MenuItem
 
 
 def categories(db: Session) -> list[Category]:
-    return list(db.scalars(select(Category).order_by(Category.position, Category.name)))
+    query = select(Category).where(~Category.archived)
+    return list(db.scalars(query.order_by(Category.position, Category.name)))
 
 
 def items(db: Session) -> list[MenuItem]:

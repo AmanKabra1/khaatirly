@@ -13,8 +13,8 @@ function StaffLayout({ children, ownerOnly = false }: { children: ReactNode; own
   if (!staff) return <Navigate to="/login" replace />;
   if (ownerOnly && staff.role !== "owner") return <Navigate to="/kitchen" replace />;
   return (
-    <div className="mx-auto max-w-7xl p-4">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div className="mx-auto max-w-7xl px-4 pb-8">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-orange-900/10 bg-orange-50/90 px-4 py-3 backdrop-blur print:hidden">
         <strong className="text-lg">{staff.restaurant_name}</strong>
         <nav className="flex items-center gap-4">
           {staff.role === "owner" && <Link className="underline" to="/owner">Manage</Link>}

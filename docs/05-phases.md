@@ -39,3 +39,7 @@ Differences from the plan, to revisit:
 - The web app's API types are written by hand, not generated.
 - Sign-in tokens are kept in the browser's local storage.
 - The order table is named `customer_order`. Staff sign-in is `POST /v1/auth/owner` and `/v1/auth/staff`.
+
+## Menu scanning (brought forward from Phase 5, 2026-12-30)
+
+The owner photographs a menu or pastes text, checks the drafts, then adds them. Existing items are never overwritten. Without an API key a free on-device reader (Tesseract, English only) is used. With a key, Claude reads the photo (`MENU_AI_MODEL`, default `claude-opus-5-6`; `claude-haiku-5-5` costs far less and is worth comparing on real menus). The AI path is tested with a stand-in only, not against the real API.

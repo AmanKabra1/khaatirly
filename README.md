@@ -66,7 +66,16 @@ Open http://localhost:5173 and sign in as `owner@demo.test`.
 
 **Try an order:** open a table on the Kitchen screen, scan that table's QR, enter the PIN, and place an order.
 
-**Scan a menu:** Manage, then Menu, then **Scan menu**. Take a photo, choose one, or paste the text. The free reader runs in the browser (the first use downloads its language file). For handwriting and messy pages, put `ANTHROPIC_API_KEY=...` in `backend/.env` to read with Claude AI (paid).
+**Scan a menu:** Manage, then Menu, then **Scan menu**. Take a photo, choose one, or paste the text. Without a key, a free reader runs in the browser (printed menus only).
+
+**Free AI reading with Groq** (better on photos):
+
+1. Create a key at https://console.groq.com/keys.
+2. Put it in `backend/.env` as `GROQ_API_KEY=...`. That file is never committed; do not share the key.
+3. In `backend`, run `uv run python -m app.cli check-ai`. It should print `OK`.
+4. Restart the API so it reads the new key.
+
+The free limits are low (about 10 photos a minute and 100 a day when checked on 2026-12-30) and the model is a preview that Groq can withdraw. `ANTHROPIC_API_KEY` uses Claude instead (paid). If both are set, Groq is used.
 
 For your own restaurant: `uv run python -m app.cli create-restaurant --name "My Cafe" --code my-cafe --email you@example.com`
 

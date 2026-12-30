@@ -1,6 +1,5 @@
 from uuid import UUID
 
-from app.core.config import get_settings
 from app.core.db import tenant_session
 from app.core.errors import Conflict
 from app.core.security import RateLimit
@@ -12,12 +11,12 @@ from app.schemas.menu_import import DraftMenu, ImportRequest, ImportResult, Read
 reads = RateLimit(tries=10, seconds=600)  # each read costs money
 
 
-def ai_available() -> bool:
-    return bool(get_settings().anthropic_api_key)
+def ai_provider() -> str | None:
+    return menu_reader.provider()
 
 
 def read(restaurant_id: UUID, data: ReadRequest) -> DraftMenu:
-    if not ai_available():
+    if not ai_provider():
         raise Conflict("AI reading is not set up. Use the free reader")
     reads.check(str(restaurant_id))
     return DraftMenu(items=menu_reader.read_menu(data.media_type, data.data))

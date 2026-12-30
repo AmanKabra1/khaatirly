@@ -30,7 +30,7 @@ def test_only_the_owner_can_publish(cafe):  # noqa: F811
 
 
 def test_ai_reading_needs_a_key(cafe, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(menu_import, "ai_available", lambda: False)
+    monkeypatch.setattr(menu_import, "ai_provider", lambda: None)
     reply = client.post("/v1/admin/menu-import/read", json=PHOTO, headers=cafe["owner"])
     assert reply.status_code == 409
 
@@ -39,7 +39,7 @@ def test_ai_reading_returns_drafts_without_saving(cafe, monkeypatch):  # noqa: F
     draft = DraftItem(
         category="Soups", name="Tomato", price_rupees=None, diet="veg", description=""
     )
-    monkeypatch.setattr(menu_import, "ai_available", lambda: True)
+    monkeypatch.setattr(menu_import, "ai_provider", lambda: "groq")
     monkeypatch.setattr(menu_reader, "read_menu", lambda *_: [draft])
 
     reply = client.post("/v1/admin/menu-import/read", json=PHOTO, headers=cafe["owner"])

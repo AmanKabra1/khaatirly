@@ -107,11 +107,22 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         ))}
       </div>
 
+      {categories.length > 1 && (
+        <nav aria-label="Menu sections" className="sticky top-0 z-10 -mx-4 mt-3 flex gap-2 overflow-x-auto bg-orange-50/95 px-4 py-2 backdrop-blur">
+          {categories.filter((c) => shown.some((i) => i.category_id === c.id)).map((c) => (
+            <a key={c.id} href={`#section-${c.id}`}
+              className="shrink-0 rounded-full border border-orange-900/20 bg-white px-4 py-2 text-sm font-semibold">
+              {c.name}
+            </a>
+          ))}
+        </nav>
+      )}
+
       {categories.map((category) => {
         const inCategory = shown.filter((i) => i.category_id === category.id);
         if (!inCategory.length) return null;
         return (
-          <section key={category.id} className="mt-6">
+          <section key={category.id} id={`section-${category.id}`} className="mt-6 scroll-mt-16">
             <h2 className="text-lg font-bold">{category.name}</h2>
             <div className="mt-2 grid gap-2">
               {inCategory.map((item) => (

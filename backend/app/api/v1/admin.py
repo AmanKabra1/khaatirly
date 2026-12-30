@@ -77,7 +77,7 @@ def remove_staff(key: UUID, owner: Owner):
 
 @router.get("/menu-import", response_model=ReaderStatus)
 def reader_status(owner: Owner):
-    return ReaderStatus(ai=menu_import.ai_available())
+    return ReaderStatus(provider=menu_import.ai_provider())
 
 
 @router.post("/menu-import/read", response_model=DraftMenu)

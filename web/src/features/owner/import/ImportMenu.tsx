@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffCall } from "../../../shared/api/client";
 import type { Diet } from "../../../shared/api/types";
 import { toPaise } from "../../../shared/money";
-import { Button, Card, ErrorText } from "../../../shared/ui";
+import { Button, Card, DietMark, ErrorText } from "../../../shared/ui";
 import { prepareImage, readOnDevice } from "./image";
 import { parseMenuText, type Draft } from "./parseMenu";
 
@@ -12,6 +12,7 @@ interface Found {
 }
 interface Result { added: number; skipped: string[] }
 
+const SENT_TO = { groq: "Groq", claude: "Anthropic" };
 const STEPS = ["Add your menu", "Check the items", "Done"];
 const box = "min-h-11 w-full rounded-lg border border-orange-900/25 bg-white px-3 text-base";
 const ready = (d: Draft) => !!d.name.trim() && !!d.category.trim() && toPaise(d.price) !== null;
@@ -20,13 +21,14 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
   const queries = useQueryClient();
   const reader = useQuery({
     queryKey: ["reader"],
-    queryFn: () => staffCall<{ ai: boolean }>("/admin/menu-import"),
+    queryFn: () => staffCall<{ provider: "groq" | "claude" | null }>("/admin/menu-import"),
   });
   const [image, setImage] = useState("");
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [progress, setProgress] = useState(0);
   const [checked, setChecked] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   const found = (items: Draft[]) => {
     if (!items.length) {
@@ -37,7 +39,7 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
   };
   const scan = useMutation({
     mutationFn: async () => {
-      if (!reader.data?.ai) return found(parseMenuText(await readOnDevice(image, setProgress)));
+      if (!reader.data?.provider) return found(parseMenuText(await readOnDevice(image, setProgress)));
       const [, media_type, data] = image.match(/^data:(.+?);base64,(.*)$/)!;
       const reply = await staffCall<Found>("/admin/menu-import/read", {
         method: "POST",
@@ -106,7 +108,10 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
               }}
               className="grid min-h-48 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-orange-900/30 bg-orange-50/60 p-3 text-center text-sm focus-within:ring-2 focus-within:ring-orange-700">
               {image ? (
-                <img src={image} alt="Chosen menu" className="max-h-72 rounded-lg" />
+                <span className="relative block overflow-hidden rounded-lg">
+                  <img src={image} alt="Chosen menu" className="max-h-72" />
+                  {scan.isPending && <span aria-hidden className="scan-line" />}
+                </span>
               ) : (
                 <span>
                   <strong className="block text-base">Take or choose a photo</strong>
@@ -122,12 +127,12 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
             <ErrorText error={pick.error ?? scan.error} />
             <Button disabled={!image || scan.isPending || !reader.data} onClick={() => scan.mutate()}>
               {scan.isPending
-                ? `Reading… ${reader.data?.ai ? "" : `${Math.round(progress * 100)}%`}`
+                ? `Reading… ${reader.data?.provider ? "" : `${Math.round(progress * 100)}%`}`
                 : "Read this menu"}
             </Button>
             <p className="text-xs opacity-75">
-              {reader.data?.ai
-                ? "Read by Claude AI. The photo is sent to Anthropic to be read."
+              {reader.data?.provider
+                ? `Read by AI. The photo is sent to ${SENT_TO[reader.data.provider]} to be read.`
                 : "Free reader, runs on this device. It works best on clear printed menus and poorly on handwriting."}
             </p>
           </Card>
@@ -147,7 +152,12 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
             Check every price and every veg or non-veg mark. Reading can be wrong, and nothing is
             saved until you add the items.
           </p>
-          <div className={image ? "grid gap-4 lg:grid-cols-[18rem_1fr]" : "grid gap-4"}>
+          <div className="flex gap-2">
+            <Button quiet={preview} onClick={() => setPreview(false)}>Edit items</Button>
+            <Button quiet={!preview} onClick={() => setPreview(true)}>Preview menu</Button>
+          </div>
+          {preview && <MenuPreview drafts={drafts} />}
+          <div hidden={preview} className={image ? "grid gap-4 lg:grid-cols-[18rem_1fr]" : "grid gap-4"}>
             {image && (
               <img src={image} alt="Your menu" className="w-full rounded-xl border lg:sticky lg:top-20 lg:self-start" />
             )}
@@ -202,5 +212,31 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
         </Card>
       )}
     </section>
+  );
+}
+
+/** The drafts laid out the way a printed menu card looks. */
+function MenuPreview({ drafts }: { drafts: Draft[] }) {
+  const categories = [...new Set(drafts.map((d) => d.category.trim()))];
+  return (
+    <div className="rounded-3xl border-4 border-double border-orange-900/30 bg-gradient-to-b from-amber-50 to-white p-5 shadow-lg sm:p-8">
+      {categories.map((category) => (
+        <section key={category} className="mb-6 last:mb-0">
+          <h3 className="mb-3 text-center font-serif text-2xl font-bold tracking-wide text-orange-900">
+            {category}
+          </h3>
+          <ul className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
+            {drafts.filter((d) => d.category.trim() === category).map((d, i) => (
+              <li key={i} className="flex items-baseline gap-2">
+                <DietMark diet={d.diet} />
+                <span className="font-medium">{d.name}</span>
+                <span aria-hidden className="flex-1 border-b border-dotted border-orange-900/30" />
+                <span className="font-semibold">{d.price ? `₹${d.price}` : "—"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

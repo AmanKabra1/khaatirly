@@ -25,7 +25,7 @@ class DraftMenu(BaseModel):
 
 
 class ReaderStatus(BaseModel):
-    ai: bool
+    provider: Literal["groq", "claude"] | None
 
 
 class NewItem(BaseModel):

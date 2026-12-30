@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+.scan-line {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  background: #ea580c;
+  box-shadow: 0 0 18px 6px rgb(234 88 12 / 0.45);
+  animation: scan 1.6s ease-in-out infinite alternate;
+}
+@keyframes scan {
+  from { top: 0; }
+  to { top: calc(100% - 3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-line { animation: none; top: 50%; }
+}

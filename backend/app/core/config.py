@@ -21,7 +21,9 @@ class Settings(BaseSettings):
     jwt_secret: str = LOCAL_JWT_SECRET
     hub_url: str = "http://127.0.0.1:8787"
     hub_publish_secret: str = LOCAL_PUBLISH_SECRET
-    # Optional. Without it the menu scanner uses the free reader in the browser.
+    # Optional. Without a key the menu scanner uses the free reader in the browser.
+    groq_api_key: str = ""
+    groq_model: str = "qwen/qwen3.8-27b"
     anthropic_api_key: str = ""
     menu_ai_model: str = "claude-opus-5-6"
 

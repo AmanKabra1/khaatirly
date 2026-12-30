@@ -10,11 +10,13 @@ import re
 import secrets
 from uuid import uuid4
 
+import httpx
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.config import get_settings
+from app.integrations import menu_reader
 from app.models import Category, DiningTable, MenuItem, Restaurant, Staff
 
 
@@ -70,6 +72,28 @@ def add_sample_menu(restaurant: Restaurant) -> None:
             )
 
 
+def check_ai() -> None:
+    """Asks Groq which models the key can use. Costs nothing."""
+    settings = get_settings()
+    if not settings.groq_api_key:
+        raise SystemExit("GROQ_API_KEY is empty in backend/.env")
+    try:
+        response = httpx.get(
+            f"{menu_reader.GROQ_URL}/models",
+            headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+            timeout=20,
+        )
+    except httpx.HTTPError as error:
+        raise SystemExit(f"Could not reach Groq: {error}") from error
+    if response.status_code == 401:
+        raise SystemExit("Groq rejected the key. Copy it again from console.groq.com/keys")
+    if response.status_code != 200:
+        raise SystemExit(f"Groq answered with status {response.status_code}")
+    if settings.groq_model not in {m["id"] for m in response.json()["data"]}:
+        raise SystemExit(f"The key works, but the model {settings.groq_model} is not available")
+    print(f"OK: the key works and {settings.groq_model} is available")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -78,7 +102,12 @@ def main() -> None:
     create.add_argument("--code", required=True)
     create.add_argument("--email", required=True)
     commands.add_parser("demo")
+    commands.add_parser("check-ai", help="test the AI key used by the menu scanner")
     args = parser.parse_args()
+
+    if args.command == "check-ai":
+        check_ai()
+        return
 
     if args.command == "demo":
         if get_settings().environment != "local":

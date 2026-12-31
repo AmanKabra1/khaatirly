@@ -3,6 +3,7 @@ import { Gift, Lock, Sparkles } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { GuestOffer, Item, Welcome as Info } from "../../shared/api/types";
+import { InstallCard } from "../../shared/pwa/InstallCard";
 import { Button, ErrorText } from "../../shared/ui";
 import { newKey, type CartLine } from "./cart";
 
@@ -62,6 +63,8 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
 
   return (
     <>
+      {/* Only for people who come back, never on a first visit. */}
+      {visit > 1 && <InstallCard why="You are a regular here. Keep Khaatirly handy for next time." />}
       <button type="button" onClick={() => setOpen(true)}
         className="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-amber-600/40 bg-gradient-to-r from-amber-100 to-orange-100 px-4 text-left font-semibold focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:outline-none">
         <span className="flex items-center gap-2"><Gift aria-hidden className="size-5 text-orange-900" />{visit > 1 ? "Welcome back" : "Offers for you"}</span>

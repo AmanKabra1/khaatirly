@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router";
 import { LoginPage } from "../features/auth/LoginPage";
+import { Start } from "../features/auth/Start";
 import { GuestPage } from "../features/guest/GuestPage";
 import { KitchenPage } from "../features/kitchen/KitchenPage";
 import { OwnerPage } from "../features/owner/OwnerPage";
 import { WaiterPage } from "../features/waiter/WaiterPage";
 import { staffStore } from "../shared/api/client";
+import { InstallCard } from "../shared/pwa/InstallCard";
 import { Button } from "../shared/ui";
 
 const tab = ({ isActive }: { isActive: boolean }) =>
@@ -26,6 +28,7 @@ function StaffLayout({ children, roles }: { children: ReactNode; roles: string[]
           <Button quiet onClick={() => { staffStore.write(null); void navigate("/login"); }}>Sign out</Button>
         </nav>
       </header>
+      <InstallCard why="Open your work screen in one tap. You stay signed in." />
       {children}
     </div>
   );
@@ -36,12 +39,13 @@ export function App() {
     <div className="min-h-dvh bg-orange-50 text-orange-950">
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<Start />} />
           <Route path="/t/:qr" element={<GuestPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/kitchen" element={<StaffLayout roles={["owner", "kitchen"]}><KitchenPage /></StaffLayout>} />
           <Route path="/waiter" element={<StaffLayout roles={["waiter"]}><WaiterPage /></StaffLayout>} />
           <Route path="/owner" element={<StaffLayout roles={["owner"]}><OwnerPage /></StaffLayout>} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </div>

@@ -82,3 +82,6 @@ Phase 1 check passed on 2026-12-31: an order placed from a real phone reached th
 - Waiting guests see food lines and can play Guess the Dish against other tables.
 - Not built: PDF download, sharing the bill, split bill, super admin, other games, game rewards.
 - Deploy files and steps are ready: [07-phase-0-steps.md](07-phase-0-steps.md).
+
+Install prompt (2026-12-31): staff see it after signing in, guests only from their second visit.
+The installed app opens the staff screen, or asks a guest to scan the table QR.

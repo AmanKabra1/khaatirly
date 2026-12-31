@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      workbox: { globPatterns: ["**/*.{js,css,html,svg}", "**/*latin*.woff2"], navigateFallbackDenylist: [/^\/v1/, /^\/live/] },
+      workbox: { globPatterns: ["**/*.{js,css,html,svg,png}", "**/*latin*.woff2"], navigateFallbackDenylist: [/^\/v1/, /^\/live/] },
       manifest: {
         name: "Khaatirly",
         short_name: "Khaatirly",
@@ -17,7 +17,12 @@ export default defineConfig({
         theme_color: "#6a1f1a",
         background_color: "#fcf7ee",
         display: "standalone",
-        icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+        start_url: "/",
+        icons: [
+          { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
       },
     }),
   ],

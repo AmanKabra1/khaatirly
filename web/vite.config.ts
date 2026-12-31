@@ -9,13 +9,13 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      workbox: { navigateFallbackDenylist: [/^\/v1/, /^\/live/] },
+      workbox: { globPatterns: ["**/*.{js,css,html,svg}", "**/*latin*.woff2"], navigateFallbackDenylist: [/^\/v1/, /^\/live/] },
       manifest: {
         name: "Khaatirly",
         short_name: "Khaatirly",
         description: "Order from your table",
-        theme_color: "#7c2d12",
-        background_color: "#fff7ed",
+        theme_color: "#6a1f1a",
+        background_color: "#fcf7ee",
         display: "standalone",
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },

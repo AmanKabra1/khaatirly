@@ -75,9 +75,12 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
 
   return (
     <main className="mx-auto max-w-2xl p-4 pb-40">
-      <header className="flex items-baseline justify-between gap-3 border-b-2 border-orange-900 pb-3">
-        <h1 className="text-2xl font-semibold text-orange-950">{session.restaurant_name}</h1>
-        <p className="shrink-0 text-sm text-orange-950/70">Table {session.table}</p>
+      <header className="awning -mx-4 -mt-4 mb-6 flex items-center justify-between gap-4 px-5 pt-6 pb-5 sm:rounded-t-2xl">
+        <h1 className="min-w-0 text-3xl leading-tight font-semibold wrap-anywhere">{session.restaurant_name}</h1>
+        <p className="token grid min-h-16 min-w-16 max-w-28 shrink-0 content-center rounded-full px-2 text-center leading-tight">
+          <span className="text-xs">Table</span>
+          <strong className="font-display text-xl wrap-anywhere">{session.table}</strong>
+        </p>
       </header>
 
       <Welcome token={token} items={items} ordered={!!orders.data?.some((o) => o.status !== "cancelled")}
@@ -112,8 +115,8 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         const inCategory = shown.filter((i) => i.category_id === category.id);
         if (!inCategory.length) return null;
         return (
-          <section key={category.id} id={`section-${category.id}`} className="mt-6 scroll-mt-16">
-            <h2 className="text-lg font-semibold text-orange-950">{category.name}</h2>
+          <section key={category.id} id={`section-${category.id}`} className="mt-8 scroll-mt-16">
+            <h2 className="flex items-center gap-3 text-center text-2xl font-semibold text-orange-900 before:h-px before:flex-1 before:bg-orange-400 after:h-px after:flex-1 after:bg-orange-400">{category.name}</h2>
             <div className="mt-1 divide-y divide-orange-900/10">
               {inCategory.map((item) => (
                 <Dish key={item.id} item={item} onAdd={(line) => update(addLine(cart, line))} />
@@ -164,17 +167,34 @@ function Dish({ item, onAdd }: { item: Item; onAdd: (line: CartLine) => void }) 
   const [note, setNote] = useState("");
   return (
     <article className="py-3">
+      {/* Set like a printed menu card: the name, a dotted leader, the price. */}
+      <div className="flex items-baseline gap-2">
+        <DietMark diet={item.diet} />
+        <h3 className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere">{item.name}</h3>
+        <span aria-hidden className="min-w-4 flex-1 border-b-2 border-dotted border-orange-900/25" />
+        <p className="shrink-0 font-display text-lg font-semibold text-orange-900 tabular-nums">{formatPaise(item.price_paise)}</p>
+      </div>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <DietMark diet={item.diet} />
-            <h3 className="min-w-0 font-semibold wrap-anywhere">{item.name}</h3>
-          </div>
-          <p className="text-sm font-semibold tabular-nums">{formatPaise(item.price_paise)}</p>
-          {item.description && <p className="text-sm opacity-70">{item.description}</p>}
+        <div className="min-w-0 flex-1 text-sm">
+          {item.description && <p className="opacity-75">{item.description}</p>}
           {!!item.allergens.length && <p className="text-xs">Contains: {item.allergens.join(", ")}</p>}
+          {!item.sold_out && (
+            <details className="text-sm">
+              <summary className="cursor-pointer py-2 text-orange-900">{item.options.length ? "Add-ons and note" : "Add a note"}</summary>
+              {item.options.map((o) => (
+                <label key={o.name} className="flex min-h-9 items-center gap-2">
+                  <input type="checkbox" checked={options.includes(o.name)}
+                    onChange={(e) => setOptions(e.target.checked ? [...options, o.name] : options.filter((n) => n !== o.name))} />
+                  {o.name} (+{formatPaise(o.price_paise)})
+                </label>
+              ))}
+              <input aria-label={`Note for ${item.name}`} placeholder="Less spicy, no onion…" maxLength={140}
+                value={note} onChange={(e) => setNote(e.target.value)}
+                className="mt-1 min-h-11 w-full rounded-lg border border-orange-900/30 px-3" />
+            </details>
+          )}
         </div>
-        <Button quiet className="shrink-0" disabled={item.sold_out}
+        <Button quiet className="mt-1 min-w-20 shrink-0" disabled={item.sold_out}
           onClick={() => {
             const offered = item.options.map((o) => o.name).filter((n) => options.includes(n));
             onAdd({ item_id: item.id, qty: 1, options: offered, note: note.trim() });
@@ -184,21 +204,6 @@ function Dish({ item, onAdd }: { item: Item; onAdd: (line: CartLine) => void }) 
           {item.sold_out ? "Sold out" : "Add"}
         </Button>
       </div>
-      {!item.sold_out && (
-        <details className="text-sm">
-          <summary className="cursor-pointer py-2 text-orange-900">{item.options.length ? "Add-ons and note" : "Add a note"}</summary>
-          {item.options.map((o) => (
-            <label key={o.name} className="flex min-h-9 items-center gap-2">
-              <input type="checkbox" checked={options.includes(o.name)}
-                onChange={(e) => setOptions(e.target.checked ? [...options, o.name] : options.filter((n) => n !== o.name))} />
-              {o.name} (+{formatPaise(o.price_paise)})
-            </label>
-          ))}
-          <input aria-label={`Note for ${item.name}`} placeholder="Less spicy, no onion…" maxLength={140}
-            value={note} onChange={(e) => setNote(e.target.value)}
-            className="mt-1 min-h-11 w-full rounded-lg border border-orange-900/30 px-3" />
-        </details>
-      )}
     </article>
   );
 }

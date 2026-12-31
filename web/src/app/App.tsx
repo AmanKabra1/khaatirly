@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router";
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router";
 import { LoginPage } from "../features/auth/LoginPage";
 import { GuestPage } from "../features/guest/GuestPage";
 import { KitchenPage } from "../features/kitchen/KitchenPage";
@@ -8,6 +8,9 @@ import { WaiterPage } from "../features/waiter/WaiterPage";
 import { staffStore } from "../shared/api/client";
 import { Button } from "../shared/ui";
 
+const tab = ({ isActive }: { isActive: boolean }) =>
+  `flex min-h-11 items-center rounded-xl px-3 font-semibold ${isActive ? "bg-white/15" : "text-white/80 hover:bg-white/10"}`;
+
 function StaffLayout({ children, roles }: { children: ReactNode; roles: string[] }) {
   const navigate = useNavigate();
   const staff = staffStore.read();
@@ -15,11 +18,11 @@ function StaffLayout({ children, roles }: { children: ReactNode; roles: string[]
   if (!roles.includes(staff.role)) return <Navigate to={staff.role === "waiter" ? "/waiter" : "/kitchen"} replace />;
   return (
     <div className="mx-auto max-w-7xl px-4 pb-8">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-orange-900/10 bg-orange-50/90 px-4 py-3 backdrop-blur print:hidden">
-        <strong className="text-lg">{staff.restaurant_name}</strong>
-        <nav className="flex items-center gap-4">
-          {staff.role === "owner" && <Link className="underline" to="/owner">Manage</Link>}
-          {staff.role !== "waiter" && <Link className="underline" to="/kitchen">Kitchen</Link>}
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b-4 border-orange-400 bg-orange-900 px-4 py-3 text-white print:hidden">
+        <strong className="font-display text-xl">{staff.restaurant_name}</strong>
+        <nav className="flex items-center gap-2">
+          {staff.role === "owner" && <NavLink className={tab} to="/owner">Manage</NavLink>}
+          {staff.role !== "waiter" && <NavLink className={tab} to="/kitchen">Kitchen</NavLink>}
           <Button quiet onClick={() => { staffStore.write(null); void navigate("/login"); }}>Sign out</Button>
         </nav>
       </header>

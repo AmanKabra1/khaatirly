@@ -42,7 +42,9 @@ export function GuestPage() {
   };
   return (
     <form onSubmit={submit} className="mx-auto grid min-h-dvh max-w-sm content-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">Welcome</h1>
+      <header className="awning mb-3 rounded-t-2xl px-5 py-8 text-center">
+        <h1 className="text-4xl font-semibold">Welcome</h1>
+      </header>
       <p>Enter the table PIN printed under the QR code.</p>
       <Field label="Table PIN" type="password" autoComplete="one-time-code" inputMode="numeric" pattern="\d{4}" maxLength={4} required
         value={pin} onChange={(e) => setPin(e.target.value)} />

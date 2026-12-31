@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Gift, Lock, Sparkles } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { GuestOffer, Item, Welcome as Info } from "../../shared/api/types";
@@ -63,7 +64,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
     <>
       <button type="button" onClick={() => setOpen(true)}
         className="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-amber-600/40 bg-gradient-to-r from-amber-100 to-orange-100 px-4 text-left font-semibold focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:outline-none">
-        <span><span aria-hidden>🎁 </span>{visit > 1 ? "Welcome back" : "Offers for you"}</span>
+        <span className="flex items-center gap-2"><Gift aria-hidden className="size-5 text-orange-900" />{visit > 1 ? "Welcome back" : "Offers for you"}</span>
         <span className="shrink-0 text-sm text-orange-900">{ready ? `${ready} for you` : "See"}</span>
       </button>
 
@@ -110,10 +111,11 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
 function OfferCard({ offer, ordered, busy, onClaim }:
   { offer: GuestOffer; ordered: boolean; busy: boolean; onClaim: () => void }) {
   const locked = offer.visits_left > 0;
+  const Icon = locked ? Lock : offer.kind === "gift" ? Gift : Sparkles;
   return (
     <section className={`mt-3 rounded-2xl border p-4 ${locked ? "border-dashed border-orange-900/30 bg-white/60" : "border-amber-600/40 bg-white"}`}>
       <h3 className="font-semibold wrap-anywhere">
-        <span aria-hidden>{locked ? "🔒" : offer.kind === "gift" ? "🎁" : "✨"} </span>{offer.title}
+        <Icon aria-hidden className="mr-2 inline size-4 text-orange-900" />{offer.title}
       </h3>
       {offer.details && <p className="text-sm wrap-anywhere">{offer.details}</p>}
       {locked ? (

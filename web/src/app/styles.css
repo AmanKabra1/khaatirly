@@ -1,10 +1,63 @@
 @import "tailwindcss";
+@import "@fontsource/mukta/400.css";
+@import "@fontsource/mukta/600.css";
+@import "@fontsource/mukta/700.css";
+@import "@fontsource-variable/fraunces";
+
+/* The look of an Indian eatery: menu-card paper, awning maroon, marigold.
+   Screens use Tailwind's "orange" names, so this one block themes all of them. */
+@theme {
+  --font-sans: "Mukta", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --color-orange-50: #fcf7ee;
+  --color-orange-100: #f7ead3;
+  --color-orange-200: #f0d6a8;
+  --color-orange-300: #e8bb72;
+  --color-orange-400: #e09b3d;
+  --color-orange-500: #d9820f;
+  --color-orange-600: #c2660c;
+  --color-orange-700: #a14a14;
+  --color-orange-800: #85301b;
+  --color-orange-900: #6a1f1a;
+  --color-orange-950: #2b1512;
+}
+
+@layer base {
+  h1, h2 { font-family: var(--font-display); }
+  h1, h2, .font-display { font-variant-numeric: lining-nums; }
+}
+
+/* A striped shop awning with a scalloped edge. */
+.awning {
+  position: relative;
+  color: white;
+  background: repeating-linear-gradient(90deg, var(--color-orange-900) 0 24px, var(--color-orange-800) 24px 48px);
+}
+.awning::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 12px;
+  background:
+    radial-gradient(circle at 12px 0, var(--color-orange-900) 11.5px, transparent 12px) 0 0 / 48px 12px repeat-x,
+    radial-gradient(circle at 36px 0, var(--color-orange-800) 11.5px, transparent 12px) 0 0 / 48px 12px repeat-x;
+}
+
+/* The brass token that marks a table. */
+.token {
+  border: 2px solid var(--color-orange-400);
+  outline: 1px solid var(--color-orange-200);
+  outline-offset: 3px;
+  background: var(--color-orange-100);
+  color: var(--color-orange-900);
+}
 
 .scan-line {
   position: absolute;
   inset-inline: 0;
   height: 3px;
-  background: #ea580c;
+  background: var(--color-orange-500);
   box-shadow: 0 0 18px 6px rgb(234 88 12 / 0.45);
   animation: scan 1.6s ease-in-out infinite alternate;
 }

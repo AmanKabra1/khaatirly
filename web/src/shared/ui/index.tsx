@@ -52,7 +52,7 @@ export function ErrorText({ error }: { error: Error | null | undefined }) {
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-orange-900/10 bg-white p-4 shadow-sm ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-orange-900/10 bg-white p-4 shadow-[0_2px_0_var(--color-orange-200)] ${className}`}>{children}</div>;
 }
 
 // The square mark printed on Indian menus and packets. Jain and egg also need the word.

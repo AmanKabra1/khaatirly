@@ -23,7 +23,9 @@ export function LoginPage() {
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-sm content-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">Khaatirly</h1>
+      <header className="awning mb-3 rounded-t-2xl px-5 py-8 text-center">
+        <h1 className="text-4xl font-semibold">Khaatirly</h1>
+      </header>
       <div className="flex gap-2">
         <Button quiet={!owner} onClick={() => setOwner(true)}>Owner</Button>
         <Button quiet={owner} onClick={() => setOwner(false)}>Staff</Button>

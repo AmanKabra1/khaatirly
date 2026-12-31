@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Bell, Check, Wifi as WifiIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { RequestKind, ServiceRequest, Wifi } from "../../shared/api/types";
 import { REQUESTS } from "../../shared/requests";
-import { Button, ErrorText } from "../../shared/ui";
+import { Button, ErrorText, Eye } from "../../shared/ui";
 
 /** The bar along the bottom: the cart link, when there is one, and the bell beside it. */
 export function ServiceBell({ token, children }: { token: string; children?: ReactNode }) {
@@ -37,7 +38,7 @@ export function ServiceBell({ token, children }: { token: string; children?: Rea
           <button type="button" onClick={() => setOpen(true)}
             aria-label={waiting.size ? `Call staff, ${waiting.size} waiting` : "Call staff"}
             className={`relative flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-900/25 bg-white font-semibold focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:outline-none ${children ? "w-14 shrink-0" : "flex-1"}`}>
-            <span aria-hidden className="text-2xl">🔔</span>
+            <Bell aria-hidden className="size-5" />
             {!children && "Call staff"}
             {!!waiting.size && (
               <span aria-hidden className="absolute -top-2 -right-1 grid size-6 place-items-center rounded-full bg-orange-950 text-sm font-bold text-white">
@@ -58,14 +59,18 @@ export function ServiceBell({ token, children }: { token: string; children?: Rea
               <Button quiet autoFocus onClick={() => setOpen(false)}>Close</Button>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              {(Object.keys(REQUESTS) as RequestKind[]).map((kind) => (
-                <button key={kind} type="button" disabled={waiting.has(kind) || ring.isPending}
-                  onClick={() => ring.mutate(kind)}
-                  className={`grid min-h-24 cursor-pointer content-center gap-1 rounded-2xl border p-2 text-center text-sm font-semibold active:scale-95 disabled:cursor-default ${waiting.has(kind) ? "border-green-700 bg-green-50 text-green-800" : "border-orange-900/15 bg-white"}`}>
-                  <span aria-hidden className="text-3xl">{waiting.has(kind) ? "✅" : REQUESTS[kind].icon}</span>
-                  {waiting.has(kind) ? "On the way" : REQUESTS[kind].label}
-                </button>
-              ))}
+              {(Object.keys(REQUESTS) as RequestKind[]).map((kind) => {
+                const sent = waiting.has(kind);
+                const Icon = sent ? Check : REQUESTS[kind].Icon;
+                return (
+                  <button key={kind} type="button" disabled={sent || ring.isPending}
+                    onClick={() => ring.mutate(kind)}
+                    className={`grid min-h-24 cursor-pointer content-center justify-items-center gap-2 rounded-2xl border p-2 text-center text-sm font-semibold active:scale-95 disabled:cursor-default ${sent ? "border-green-700 bg-green-50 text-green-800" : "border-orange-900/15 bg-white"}`}>
+                    <Icon aria-hidden className="size-7" strokeWidth={1.5} />
+                    {sent ? "On the way" : REQUESTS[kind].label}
+                  </button>
+                );
+              })}
             </div>
             <p role="status" className="mt-2 min-h-5 text-sm">
               {waiting.size ? "The staff have been told." : ""}
@@ -87,13 +92,14 @@ function WifiCard({ token }: { token: string }) {
   const { wifi_name, wifi_password } = wifi.data;
   return (
     <div className="mt-3 rounded-2xl border border-orange-900/15 bg-white p-4">
-      <p className="font-bold"><span aria-hidden>📶 </span>Free Wi-Fi</p>
+      <p className="flex items-center gap-2 font-bold"><WifiIcon aria-hidden className="size-4" />Free Wi-Fi</p>
       <p className="text-sm">Network: <strong>{wifi_name}</strong></p>
       {!wifi_password ? (
         <p className="text-sm">No password needed.</p>
       ) : shown ? (
         <div className="mt-2 flex items-center justify-between gap-2">
-          <code className="text-lg font-bold break-all select-all">{wifi_password}</code>
+          <code className="min-w-0 text-lg font-bold break-all select-all">{wifi_password}</code>
+          <Button quiet aria-label="Hide password" onClick={() => setShown(false)}><Eye open /></Button>
           {/* Copying needs https; on a local address the text can still be selected. */}
           {navigator.clipboard && (
             <Button quiet onClick={() => void navigator.clipboard.writeText(wifi_password).then(() => setCopied(true))}>
@@ -102,7 +108,9 @@ function WifiCard({ token }: { token: string }) {
           )}
         </div>
       ) : (
-        <Button className="mt-2 w-full" onClick={() => setShown(true)}>Show password</Button>
+        <Button className="mt-2 flex w-full items-center justify-center gap-2" onClick={() => setShown(true)}>
+          <Eye open={false} />Show password
+        </Button>
       )}
     </div>
   );

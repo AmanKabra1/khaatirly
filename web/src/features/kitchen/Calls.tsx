@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { BellRing } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffCall } from "../../shared/api/client";
 import type { ServiceRequest } from "../../shared/api/types";
@@ -43,20 +44,23 @@ export function Calls() {
       <ErrorText error={calls.error ?? done.error} />
       {!!calls.data?.length && (
         <section className="mb-6 rounded-2xl border-2 border-red-600 bg-red-50 p-3">
-          <h2 className="text-xl font-bold">🔔 Tables calling ({calls.data.length})</h2>
+          <h2 className="flex items-center gap-2 text-xl font-bold"><BellRing aria-hidden className="size-5" />Tables calling ({calls.data.length})</h2>
           <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {calls.data.map((c) => (
-              <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 shadow-sm">
-                <span>
-                  <strong className="block">Table {c.table}</strong>
-                  <span aria-hidden>{REQUESTS[c.kind].icon} </span>{REQUESTS[c.kind].label}
-                  <span className="block text-xs opacity-70">
-                    {new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            {calls.data.map((c) => {
+              const { Icon, label } = REQUESTS[c.kind];
+              return (
+                <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 shadow-sm">
+                  <span>
+                    <strong className="block">Table {c.table}</strong>
+                    <span className="flex items-center gap-1.5"><Icon aria-hidden className="size-4 shrink-0" />{label}</span>
+                    <span className="block text-xs opacity-70">
+                      {new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
                   </span>
-                </span>
-                <Button disabled={done.isPending} onClick={() => done.mutate(c.id)}>Done</Button>
-              </div>
-            ))}
+                  <Button disabled={done.isPending} onClick={() => done.mutate(c.id)}>Done</Button>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

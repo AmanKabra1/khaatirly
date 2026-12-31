@@ -41,17 +41,27 @@ def join_table(qr_token: str, pin: str) -> GuestSession:
         raise NotFound("This QR code is not valid")
     with tenant_session(restaurant_id) as db:
         table = order_repo.table_by_qr(db, qr_token)
+        restaurant = db.get_one(Restaurant, restaurant_id)
+        # Lock the table, so two phones starting at once share one sitting.
+        db.get_one(DiningTable, table.id, with_for_update=True)
         current = order_repo.live_session_for_table(db, table.id)
         if not current:
-            raise Conflict("Ask the staff to open this table")
+            if not restaurant.self_start:
+                raise Conflict("Ask the staff to open this table")
+            if not compare_digest(table.pin, pin):
+                raise SignInFailed("Wrong table PIN")
+            current = TableSession(restaurant_id=restaurant_id, table_id=table.id, pin=table.pin)
+            db.add(current)
+            db.flush()
         if current.failed_pins >= MAX_PIN_FAILURES:
             raise TooManyTries("This table is locked. Ask the staff for help")
-        if compare_digest(current.pin, pin):
+        printed = restaurant.self_start and compare_digest(table.pin, pin)
+        if compare_digest(current.pin, pin) or printed:
             principal = Principal(restaurant_id, current.id, "guest")
             return GuestSession(
                 token=security.issue_token(principal),
                 table=table.label,
-                restaurant_name=db.get_one(Restaurant, restaurant_id).name,
+                restaurant_name=restaurant.name,
             )
         current.failed_pins += 1
     # Raised after the block so the failure count is committed.
@@ -97,6 +107,7 @@ def order_out(order: Order, table: str | None = None) -> OrderOut:
         total_paise=sum(x.unit_price_paise * x.qty for x in lines),
         cancel_reason=order.cancel_reason,
         table=table,
+        waiter=order.waiter.name if order.waiter else None,
     )
 
 

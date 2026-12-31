@@ -61,3 +61,13 @@ The owner photographs a menu or pastes text, checks the drafts, then adds them. 
   So a new phone or cleared browser data counts as a first visit.
 - Offers are only shown. They will change the bill automatically once billing is built.
 - Password and PIN fields have an eye button.
+
+## Built from Phase 2: table PINs and waiters
+
+- Each table has a PIN printed under its QR code, so guests start without staff. The owner can
+  change one table's PIN, or turn this off and have staff open tables with a new PIN each time.
+  A printed PIN can be photographed, so an order could be sent from outside the restaurant.
+- Orders and bell calls go to an on-duty waiter with the fewest tasks, up to the owner's limit.
+  The rest wait. The owner can raise the limit or give any task to any on-duty waiter.
+- Waiters have their own screen. The owner has a live floor view. Guests see their order's progress.
+- Not built: offering a task for accept or pass, and alerts for a long wait.

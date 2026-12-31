@@ -15,7 +15,7 @@ from app.schemas.menu_import import (
 )
 from app.schemas.ordering import StaffIn, StaffOut, TableIn, TableOut
 from app.schemas.service import Wifi
-from app.services import loyalty, management, menu_import, service_requests
+from app.services import dispatch, loyalty, management, menu_import, service_requests
 
 router = APIRouter(prefix="/admin")
 
@@ -75,6 +75,12 @@ def add_staff(body: StaffIn, owner: Owner):
 @router.delete("/staff/{key}", status_code=204)
 def remove_staff(key: UUID, owner: Owner):
     management.remove_staff(owner.restaurant_id, key)
+    dispatch.run(owner.restaurant_id)
+
+
+@router.post("/tables/{table_id}/pin", status_code=204)
+def new_table_pin(table_id: UUID, owner: Owner):
+    management.new_table_pin(owner.restaurant_id, table_id)
 
 
 @router.get("/menu-import", response_model=ReaderStatus)

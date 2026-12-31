@@ -14,7 +14,13 @@ rings = RateLimit(tries=12, seconds=60)
 
 
 def _out(row: ServiceRequest, table: str | None = None) -> RequestOut:
-    return RequestOut(id=row.id, kind=row.kind, created_at=row.created_at, table=table)
+    return RequestOut(
+        id=row.id,
+        kind=row.kind,
+        created_at=row.created_at,
+        table=table,
+        waiter=row.waiter.name if row.waiter else None,
+    )
 
 
 def ring(restaurant_id: UUID, session_id: UUID, kind: RequestKind) -> RequestOut:

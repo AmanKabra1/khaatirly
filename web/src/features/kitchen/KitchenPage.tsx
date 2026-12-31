@@ -53,6 +53,7 @@ export function KitchenPage() {
               <p className="text-xs">
                 {new Date(order.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </p>
+              {order.waiter && <p className="text-xs font-semibold">Waiter: {order.waiter}</p>}
               <ul className="my-3">
                 {order.lines.map((line, i) => (
                   <li key={i}>

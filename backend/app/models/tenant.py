@@ -1,3 +1,4 @@
+import secrets
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
@@ -6,10 +7,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, Identified
 
 
+def new_pin() -> str:
+    return f"{secrets.randbelow(10_000):04d}"
+
+
 class Restaurant(Identified, Base):
     __tablename__ = "restaurant"
     __table_args__ = (
         CheckConstraint("gst_type IN ('regular','composition','unregistered')", name="gst_type"),
+        CheckConstraint("orders_per_waiter BETWEEN 1 AND 20", name="orders_per_waiter"),
     )
 
     name: Mapped[str]
@@ -19,6 +25,8 @@ class Restaurant(Identified, Base):
     upi_id: Mapped[str | None]
     wifi_name: Mapped[str | None]
     wifi_password: Mapped[str | None]
+    self_start: Mapped[bool] = mapped_column(default=True)
+    orders_per_waiter: Mapped[int] = mapped_column(default=3)
     status: Mapped[str] = mapped_column(default="active")
 
 
@@ -48,3 +56,5 @@ class DiningTable(Identified, Base):
     restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
     label: Mapped[str]
     qr_token: Mapped[str] = mapped_column(unique=True)
+    # Printed on the table card. Used when guests may start on their own.
+    pin: Mapped[str] = mapped_column(default=new_pin)

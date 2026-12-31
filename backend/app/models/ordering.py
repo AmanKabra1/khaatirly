@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Identified
+from app.models.tenant import Staff
 
 
 class TableSession(Identified, Base):
@@ -35,6 +36,10 @@ class Order(Identified, Base):
     status: Mapped[str] = mapped_column(default="placed")
     idempotency_key: Mapped[str]
     cancel_reason: Mapped[str | None]
+    waiter_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("staff.id", ondelete="SET NULL"), index=True
+    )
+    waiter: Mapped[Staff | None] = relationship(lazy="selectin")
     items: Mapped[list["OrderItem"]] = relationship(order_by="OrderItem.position", lazy="selectin")
 
 

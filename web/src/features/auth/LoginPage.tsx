@@ -13,7 +13,7 @@ export function LoginPage() {
       call<Tokens>(owner ? "/auth/owner" : "/auth/staff", { method: "POST", body }),
     onSuccess: (tokens) => {
       staffStore.write(tokens);
-      void navigate(tokens.role === "owner" ? "/owner" : "/kitchen");
+      void navigate({ owner: "/owner", kitchen: "/kitchen", waiter: "/waiter" }[tokens.role]);
     },
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -26,7 +26,7 @@ export function LoginPage() {
       <h1 className="text-3xl font-bold">Khaatirly</h1>
       <div className="flex gap-2">
         <Button quiet={!owner} onClick={() => setOwner(true)}>Owner</Button>
-        <Button quiet={owner} onClick={() => setOwner(false)}>Kitchen staff</Button>
+        <Button quiet={owner} onClick={() => setOwner(false)}>Staff</Button>
       </div>
       <form key={String(owner)} onSubmit={submit} className="grid gap-3">
         {owner ? (

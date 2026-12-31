@@ -10,7 +10,15 @@ from sqlalchemy.orm import Session
 from app.core import security
 from app.core.db import tenant_session
 from app.core.errors import Conflict, NotFound
-from app.models import Category, DiningTable, MenuItem, Restaurant, Staff, TableSession
+from app.models import (
+    Category,
+    DiningTable,
+    MenuItem,
+    Restaurant,
+    Staff,
+    TableSession,
+)
+from app.models.tenant import new_pin
 from app.repositories import loyalty as loyalty_repo
 from app.repositories import menu as menu_repo
 from app.repositories import ordering as order_repo
@@ -75,10 +83,27 @@ def delete_item(restaurant_id: UUID, key: UUID) -> None:
 
 def tables(restaurant_id: UUID) -> list[TableOut]:
     with tenant_session(restaurant_id) as db:
+        printed = db.get_one(Restaurant, restaurant_id).self_start
         return [
-            TableOut(id=t.id, label=t.label, qr_token=t.qr_token, pin=s.pin if s else None)
+            TableOut(
+                id=t.id,
+                label=t.label,
+                qr_token=t.qr_token,
+                pin=s.pin if s else None,
+                card_pin=t.pin if printed else None,
+            )
             for t, s in order_repo.tables_with_sessions(db)
         ]
+
+
+def new_table_pin(restaurant_id: UUID, table_id: UUID) -> None:
+    """For a card that was photographed or shared. The old PIN stops working."""
+    with tenant_session(restaurant_id) as db:
+        table = _found(db, DiningTable, table_id)
+        table.pin = new_pin()
+        current = order_repo.live_session_for_table(db, table_id)
+        if current:
+            current.pin = table.pin
 
 
 def add_table(restaurant_id: UUID, label: str) -> TableOut:
@@ -97,12 +122,13 @@ def add_table(restaurant_id: UUID, label: str) -> TableOut:
 def open_table(restaurant_id: UUID, table_id: UUID) -> str:
     """Returns the PIN, creating one if the table is not open yet."""
     with tenant_session(restaurant_id) as db:
-        _found(db, DiningTable, table_id)
+        table = _found(db, DiningTable, table_id)
         current = order_repo.live_session_for_table(db, table_id)
         if current:
             current.failed_pins = 0
             return current.pin
-        pin = f"{secrets.randbelow(10_000):04d}"
+        printed = db.get_one(Restaurant, restaurant_id).self_start
+        pin = table.pin if printed else new_pin()
         db.add(TableSession(restaurant_id=restaurant_id, table_id=table_id, pin=pin))
         return pin
 

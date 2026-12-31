@@ -16,6 +16,7 @@ class RequestOut(BaseModel):
     kind: RequestKind
     created_at: datetime
     table: str | None = None
+    waiter: str | None = None
 
 
 class Wifi(BaseModel):

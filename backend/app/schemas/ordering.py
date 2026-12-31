@@ -46,6 +46,7 @@ class OrderOut(BaseModel):
     total_paise: int
     cancel_reason: str | None = None
     table: str | None = None
+    waiter: str | None = None
 
 
 class PlacedOrder(OrderOut):
@@ -66,6 +67,7 @@ class TableOut(BaseModel):
     label: str
     qr_token: str
     pin: str | None
+    card_pin: str | None = None
 
 
 class StaffIn(BaseModel):

@@ -8,7 +8,7 @@ from app.schemas.loyalty import Phone, Welcome
 from app.schemas.menu import Menu
 from app.schemas.ordering import GuestSession, JoinTable, OrderIn, OrderOut, PlacedOrder
 from app.schemas.service import RequestIn, RequestOut, Wifi
-from app.services import loyalty, management, ordering, service_requests
+from app.services import dispatch, loyalty, management, ordering, service_requests
 
 router = APIRouter()
 
@@ -31,6 +31,7 @@ def my_orders(guest: Guest):
 @router.post("/orders", response_model=PlacedOrder, status_code=201)
 def place(body: OrderIn, guest: Guest, later: BackgroundTasks):
     order = ordering.place_order(guest.restaurant_id, guest.subject, body)
+    dispatch.run(guest.restaurant_id)
     later.add_task(hub.publish, guest.restaurant_id, "order.created", guest.subject)
     return order
 
@@ -48,6 +49,7 @@ def my_requests(guest: Guest):
 @router.post("/requests", response_model=RequestOut, status_code=201)
 def ring(body: RequestIn, guest: Guest, later: BackgroundTasks):
     request = service_requests.ring(guest.restaurant_id, guest.subject, body.kind)
+    dispatch.run(guest.restaurant_id)
     later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
     return request
 

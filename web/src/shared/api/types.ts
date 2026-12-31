@@ -22,9 +22,10 @@ export interface Order {
   total_paise: number;
   cancel_reason: string | null;
   table: string | null;
+  waiter: string | null;
   lines: { name: string; qty: number; options: string[]; note: string; unit_price_paise: number }[];
 }
-export interface Table { id: string; label: string; qr_token: string; pin: string | null }
+export interface Table { id: string; label: string; qr_token: string; pin: string | null; card_pin: string | null }
 export interface Staff { id: string; name: string; login: string; role: string }
 export interface Tokens {
   access_token: string;
@@ -53,3 +54,16 @@ export interface GuestOffer extends Omit<Offer, "active"> {
 export interface LastDish { item_id: string; name: string; qty: number }
 export interface Welcome { visit: number; last_order: LastDish[]; offers: GuestOffer[] }
 export interface GiftDue { id: string; table: string; title: string }
+export interface Task {
+  kind: "order" | "request";
+  id: string;
+  table: string;
+  title: string;
+  status: string;
+  created_at: string;
+  waiter_id: string | null;
+}
+export interface WaiterLoad { id: string; name: string; on_duty: boolean; load: number }
+export interface Board { orders_per_waiter: number; waiters: WaiterLoad[]; tasks: Task[] }
+export interface MyWork { on_duty: boolean; tasks: Task[] }
+export interface ServiceSettings { self_start: boolean; orders_per_waiter: number }

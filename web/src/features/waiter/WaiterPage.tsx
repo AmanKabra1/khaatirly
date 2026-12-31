@@ -1,0 +1,87 @@
+import { useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BellRing, ConciergeBell, Coffee, Hourglass } from "lucide-react";
+import { staffCall, staffStore } from "../../shared/api/client";
+import type { MyWork, Task } from "../../shared/api/types";
+import { useLive } from "../../shared/live/useLive";
+import { waited } from "../../shared/time";
+import { Button, ErrorText } from "../../shared/ui";
+
+/** Calls and food ready to carry come first; the rest is still cooking. */
+const urgency = (t: Task) => (t.kind === "request" ? 0 : t.status === "ready" ? 1 : 2);
+
+export function WaiterPage() {
+  const queries = useQueryClient();
+  useLive(staffStore.read()?.access_token);
+  const work = useQuery({
+    queryKey: ["work"],
+    queryFn: () => staffCall<MyWork>("/waiter/work"),
+    refetchInterval: 5_000,
+  });
+  const change = useMutation({
+    mutationFn: ({ path, method = "POST", body }: { path: string; method?: string; body?: unknown }) =>
+      staffCall(path, { method, body }),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["work"] }),
+  });
+
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!work.data) return;
+    if (seen.current && work.data.tasks.some((t) => !seen.current!.has(t.id))) navigator.vibrate?.(200);
+    seen.current = new Set(work.data.tasks.map((t) => t.id));
+  }, [work.data]);
+
+  if (!work.data) return <p>{work.error?.message ?? "Loading…"}</p>;
+  const { on_duty, tasks } = work.data;
+  const sorted = [...tasks].sort((a, b) => urgency(a) - urgency(b));
+
+  return (
+    <div className="mx-auto grid max-w-md gap-3">
+      <button type="button" role="switch" aria-checked={on_duty} disabled={change.isPending}
+        onClick={() => change.mutate({ path: "/waiter/duty", method: "PUT", body: { on_duty: !on_duty } })}
+        className={`flex min-h-20 cursor-pointer items-center justify-between gap-3 rounded-2xl px-5 text-left text-white shadow focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:outline-none ${on_duty ? "bg-green-800" : "bg-stone-600"}`}>
+        <span>
+          <strong className="block text-xl">{on_duty ? "On duty" : "Off duty"}</strong>
+          <span className="text-sm">{on_duty ? "New work comes to you" : "Tap to start receiving work"}</span>
+        </span>
+        <span aria-hidden className={`flex h-8 w-14 shrink-0 rounded-full bg-white/30 p-1 ${on_duty ? "justify-end" : ""}`}>
+          <span className="size-6 rounded-full bg-white" />
+        </span>
+      </button>
+      <ErrorText error={change.error} />
+
+      {!sorted.length && (
+        <p className="grid justify-items-center gap-2 py-12 text-center">
+          <Coffee aria-hidden className="size-10 text-orange-900/50" />
+          {on_duty ? "Nothing for you right now." : "You will get no work while off duty."}
+        </p>
+      )}
+
+      {sorted.map((task) => {
+        const call = task.kind === "request";
+        const ready = task.status === "ready";
+        const Icon = call ? BellRing : ready ? ConciergeBell : Hourglass;
+        return (
+          <article key={task.id}
+            className={`rounded-2xl border-2 bg-white p-4 shadow-sm ${call ? "border-red-600" : ready ? "border-green-700" : "border-orange-900/10"}`}>
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-3xl font-bold">{task.table}</p>
+              <p className="text-sm">{waited(task.created_at)}</p>
+            </div>
+            <p className={`flex items-center gap-2 font-semibold ${call ? "text-red-700" : ready ? "text-green-800" : ""}`}>
+              <Icon aria-hidden className="size-5 shrink-0" />
+              {call ? "Table is calling" : ready ? "Pick up from the kitchen" : "Kitchen is cooking"}
+            </p>
+            <p className="wrap-anywhere">{task.title}</p>
+            {(call || ready) && (
+              <Button className="mt-3 w-full" disabled={change.isPending}
+                onClick={() => change.mutate({ path: `/waiter/tasks/${task.kind}/${task.id}/done` })}>
+                {call ? "Done" : "Served"}
+              </Button>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}

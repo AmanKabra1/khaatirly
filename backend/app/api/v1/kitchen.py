@@ -7,7 +7,7 @@ from app.integrations import hub
 from app.schemas.loyalty import GiftDue
 from app.schemas.ordering import OrderOut, StatusChange, TableOut
 from app.schemas.service import RequestOut
-from app.services import loyalty, management, ordering, service_requests
+from app.services import dispatch, loyalty, management, ordering, service_requests
 
 router = APIRouter()
 
@@ -20,6 +20,7 @@ def orders(staff: Kitchen):
 @router.patch("/orders/{order_id}/status", status_code=204)
 def change(order_id: UUID, body: StatusChange, staff: Kitchen, later: BackgroundTasks):
     session_id = ordering.change_status(staff.restaurant_id, order_id, body.status, body.reason)
+    dispatch.run(staff.restaurant_id)
     later.add_task(hub.publish, staff.restaurant_id, "order.status", session_id)
 
 
@@ -48,6 +49,7 @@ def requests(staff: Kitchen):
 @router.post("/floor/requests/{request_id}/done", status_code=204)
 def finish_request(request_id: UUID, staff: Kitchen, later: BackgroundTasks):
     session_id = service_requests.done(staff.restaurant_id, request_id)
+    dispatch.run(staff.restaurant_id)
     later.add_task(hub.publish, staff.restaurant_id, "request.done", session_id)
 
 

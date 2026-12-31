@@ -1,22 +1,15 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, call } from "../../shared/api/client";
-import type { Diet, GuestSession, Item, Menu, Order, OrderStatus } from "../../shared/api/types";
+import type { Diet, GuestSession, Item, Menu, Order } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { formatPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText } from "../../shared/ui";
 import { addLine, cartTotal, changeQty, newKey, type CartLine } from "./cart";
+import { OrderTracker } from "./OrderTracker";
 import { ServiceBell } from "./ServiceBell";
 import { Welcome } from "./Welcome";
 
-const STATUS: Record<OrderStatus, string> = {
-  placed: "Sent to the kitchen",
-  accepted: "Accepted",
-  cooking: "Being cooked",
-  ready: "Ready",
-  served: "Served",
-  cancelled: "Cancelled",
-};
 const FILTERS: [string, Diet[]][] = [
   ["All", ["veg", "jain", "egg", "nonveg"]],
   ["Veg", ["veg", "jain"]],
@@ -90,18 +83,7 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
       <Welcome token={token} items={items} ordered={!!orders.data?.some((o) => o.status !== "cancelled")}
         onAgain={(lines) => update(lines.reduce(addLine, cart))} />
 
-      {!!orders.data?.length && (
-        <Card className="mt-4">
-          <h2 className="font-semibold">Your orders</h2>
-          {wait && <p className="text-sm">Usual wait: about {wait} minutes</p>}
-          {orders.data.map((order) => (
-            <div key={order.id} className="mt-2 flex justify-between gap-3 text-sm">
-              <span>{order.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</span>
-              <strong className="shrink-0 font-semibold text-orange-900">{STATUS[order.status]}</strong>
-            </div>
-          ))}
-        </Card>
-      )}
+      {!!orders.data?.length && <OrderTracker orders={orders.data} wait={wait} />}
 
       <input aria-label="Search the menu" placeholder="Search the menu" value={search}
         onChange={(e) => setSearch(e.target.value)}

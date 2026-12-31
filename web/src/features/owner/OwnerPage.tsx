@@ -5,6 +5,7 @@ import { staffCall, staffStore } from "../../shared/api/client";
 import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/types";
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
+import { FloorTab } from "./FloorTab";
 import { ImportMenu } from "./import/ImportMenu";
 import { OffersTab } from "./OffersTab";
 import { WifiTab } from "./WifiTab";
@@ -25,15 +26,15 @@ const values = (event: FormEvent<HTMLFormElement>) => {
 };
 
 export function OwnerPage() {
-  const [tab, setTab] = useState<"Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi">("Menu");
+  const [tab, setTab] = useState<"Floor" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi">("Menu");
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        {(["Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
+        {(["Floor", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
           <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
         ))}
       </div>
-      {tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : <WifiTab />}
+      {tab === "Floor" ? <FloorTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : <WifiTab />}
     </>
   );
 }
@@ -168,7 +169,7 @@ function MenuTab() {
   );
 }
 
-function QrCard({ table, name }: { table: Table; name: string }) {
+function QrCard({ table, name, onNewPin }: { table: Table; name: string; onNewPin: () => void }) {
   const [image, setImage] = useState("");
   const link = `${location.origin}/t/${table.qr_token}`;
   useEffect(() => {
@@ -179,6 +180,14 @@ function QrCard({ table, name }: { table: Table; name: string }) {
       <p className="font-bold">{name} · {table.label}</p>
       {image && <img src={image} alt={`QR code for table ${table.label}`} className="mx-auto w-full max-w-48" />}
       <p className="text-sm">Scan to order</p>
+      {table.card_pin && (
+        <>
+          <p className="text-sm">Table PIN <strong className="text-2xl tracking-widest">{table.card_pin}</strong></p>
+          <button type="button" onClick={onNewPin} className="mx-auto block min-h-9 cursor-pointer text-xs underline print:hidden">
+            New PIN
+          </button>
+        </>
+      )}
       <a href={link} className="text-xs underline print:hidden">Open guest page</a>
     </Card>
   );
@@ -207,7 +216,9 @@ function TablesTab() {
       </form>
       <ErrorText error={tables.error ?? change.error} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {tables.data?.map((t) => <QrCard key={t.id} table={t} name={staffStore.read()?.restaurant_name ?? ""} />)}
+        {tables.data?.map((t) => <QrCard key={t.id} table={t} name={staffStore.read()?.restaurant_name ?? ""}
+          onNewPin={() => window.confirm(`Change the PIN of ${t.label}? Print its card again after this.`) &&
+            change.mutate({ path: `/admin/tables/${t.id}/pin`, method: "POST" })} />)}
       </div>
     </>
   );
@@ -218,22 +229,29 @@ function StaffTab() {
   const change = useChange();
   return (
     <div className="grid max-w-md gap-3">
-      <p className="text-sm">Kitchen staff sign in with restaurant code <strong>{staffStore.read()?.restaurant_code}</strong>.</p>
+      <p className="text-sm">Staff sign in with restaurant code <strong>{staffStore.read()?.restaurant_code}</strong>.</p>
       <Card>
         <form className="grid gap-2" onSubmit={(e) => {
           const form = e.currentTarget;
           change.mutate({ path: "/admin/staff", method: "POST", body: values(e) }, { onSuccess: () => form.reset() });
         }}>
+          <label className="grid gap-1 text-sm font-medium">
+            Role
+            <select name="role" className="min-h-11 rounded-lg border border-orange-900/30 bg-white px-3 text-base">
+              <option value="waiter">Waiter</option>
+              <option value="kitchen">Kitchen</option>
+            </select>
+          </label>
           <Field label="Name" name="name" required maxLength={60} />
           <Field label="Login name (small letters)" name="login" required pattern="[a-z0-9._\-]{2,30}" autoCapitalize="none" />
           <Field label="6-digit PIN" name="pin" type="password" autoComplete="new-password" required pattern="\d{6}" inputMode="numeric" />
           <ErrorText error={change.error} />
-          <Button>Add kitchen staff</Button>
+          <Button>Add staff member</Button>
         </form>
       </Card>
       {staff.data?.map((member) => (
         <Card key={member.id} className="flex items-center justify-between">
-          <span><strong>{member.name}</strong> · {member.login}</span>
+          <span><strong>{member.name}</strong> · {member.login} · <span className="capitalize">{member.role}</span></span>
           <Button quiet onClick={() => window.confirm(`Remove ${member.name}?`) &&
             change.mutate({ path: `/admin/staff/${member.id}`, method: "DELETE" })}>Remove</Button>
         </Card>

@@ -38,3 +38,18 @@ export interface GuestSession { token: string; table: string; restaurant_name: s
 export type RequestKind = "waiter" | "water" | "bill" | "cutlery" | "clean" | "help";
 export interface ServiceRequest { id: string; kind: RequestKind; created_at: string; table: string | null }
 export interface Wifi { wifi_name: string; wifi_password: string }
+export interface Offer {
+  id: string;
+  title: string;
+  details: string;
+  kind: "offer" | "gift";
+  from_visit: number;
+  active: boolean;
+}
+export interface GuestOffer extends Omit<Offer, "active"> {
+  visits_left: number;
+  gift: "waiting" | "given" | null;
+}
+export interface LastDish { item_id: string; name: string; qty: number }
+export interface Welcome { visit: number; last_order: LastDish[]; offers: GuestOffer[] }
+export interface GiftDue { id: string; table: string; title: string }

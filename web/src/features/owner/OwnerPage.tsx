@@ -6,6 +6,7 @@ import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/ty
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
 import { ImportMenu } from "./import/ImportMenu";
+import { OffersTab } from "./OffersTab";
 import { WifiTab } from "./WifiTab";
 
 type Request = { path: string; method: string; body?: unknown };
@@ -24,15 +25,15 @@ const values = (event: FormEvent<HTMLFormElement>) => {
 };
 
 export function OwnerPage() {
-  const [tab, setTab] = useState<"Menu" | "Tables" | "Staff" | "Wi-Fi">("Menu");
+  const [tab, setTab] = useState<"Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi">("Menu");
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        {(["Menu", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
+        {(["Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
           <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
         ))}
       </div>
-      {tab === "Menu" ? <MenuTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : <WifiTab />}
+      {tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : <WifiTab />}
     </>
   );
 }
@@ -225,7 +226,7 @@ function StaffTab() {
         }}>
           <Field label="Name" name="name" required maxLength={60} />
           <Field label="Login name (small letters)" name="login" required pattern="[a-z0-9._\-]{2,30}" autoCapitalize="none" />
-          <Field label="6-digit PIN" name="pin" required pattern="\d{6}" inputMode="numeric" />
+          <Field label="6-digit PIN" name="pin" type="password" autoComplete="new-password" required pattern="\d{6}" inputMode="numeric" />
           <ErrorText error={change.error} />
           <Button>Add kitchen staff</Button>
         </form>

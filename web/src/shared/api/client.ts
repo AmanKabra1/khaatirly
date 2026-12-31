@@ -27,7 +27,10 @@ export async function call<T>(
   }
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail;
-    const message = typeof detail === "string" ? detail : "Please check what you entered";
+    const fallback = response.status >= 500
+      ? "The server is not answering. Try again in a moment."
+      : "Please check what you entered";
+    const message = typeof detail === "string" ? detail : fallback;
     throw new ApiError(message, response.status);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;

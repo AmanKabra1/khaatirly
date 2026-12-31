@@ -4,6 +4,7 @@ import type { Order, OrderStatus, Table } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { Button, Card, ErrorText } from "../../shared/ui";
 import { Calls } from "./Calls";
+import { Gifts } from "./Gifts";
 
 const NEXT: Partial<Record<OrderStatus, [OrderStatus, string]>> = {
   placed: ["accepted", "Accept"],
@@ -37,6 +38,7 @@ export function KitchenPage() {
     <>
       <ErrorText error={orders.error ?? action.error} />
       <Calls />
+      <Gifts />
       <h2 className="text-xl font-bold">Orders</h2>
       {orders.data?.length === 0 && <p className="mt-2">No open orders.</p>}
       <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

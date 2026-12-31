@@ -51,3 +51,13 @@ The owner photographs a menu or pastes text, checks the drafts, then adds them. 
 - The owner sets the Wi-Fi under Manage, then Wi-Fi. Only guests at an open table can see it.
 - Phase 2 will send these calls to a free waiter. "Bring the bill" only calls staff until billing exists.
 
+
+## Added after Phase 1: returning guests, offers and gifts
+
+- The owner adds offers and gifts under Offers & gifts, each from a chosen visit number.
+- Guests see them first, with their last order and a button to add it again.
+- A gift can be claimed after ordering. It shows on the Kitchen screen until staff tap Given.
+- No name or phone number is asked. The phone keeps a random key, and the guest can tap Forget me.
+  So a new phone or cleared browser data counts as a first visit.
+- Offers are only shown. They will change the bill automatically once billing is built.
+- Password and PIN fields have an eye button.

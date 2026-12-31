@@ -11,6 +11,7 @@ from app.core import security
 from app.core.db import tenant_session
 from app.core.errors import Conflict, NotFound
 from app.models import Category, DiningTable, MenuItem, Restaurant, Staff, TableSession
+from app.repositories import loyalty as loyalty_repo
 from app.repositories import menu as menu_repo
 from app.repositories import ordering as order_repo
 from app.repositories import service as service_repo
@@ -114,6 +115,7 @@ def close_table(restaurant_id: UUID, table_id: UUID) -> UUID | None:
         if any(o.status in order_repo.ACTIVE for o in order_repo.orders_of_session(db, current.id)):
             raise Conflict("Serve or cancel this table's orders first")
         service_repo.finish_all(db, current.id)
+        loyalty_repo.drop_unclaimed(db, current.id)
         current.status = "closed"
         return current.id
 

@@ -24,7 +24,7 @@ export function WifiTab() {
           your billing devices use.
         </p>
         <Field label="Network name" name="wifi_name" maxLength={64} defaultValue={wifi.data.wifi_name} />
-        <Field label="Password" name="wifi_password" maxLength={64} autoComplete="off"
+        <Field label="Password" name="wifi_password" type="password" maxLength={64} autoComplete="new-password"
           defaultValue={wifi.data.wifi_password} />
         <ErrorText error={save.error} />
         <Button disabled={save.isPending}>Save</Button>

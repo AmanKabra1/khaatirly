@@ -7,6 +7,7 @@ import { formatPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText } from "../../shared/ui";
 import { addLine, cartTotal, changeQty, newKey, type CartLine } from "./cart";
 import { ServiceBell } from "./ServiceBell";
+import { Welcome } from "./Welcome";
 
 const STATUS: Record<OrderStatus, string> = {
   placed: "Sent to the kitchen",
@@ -85,6 +86,9 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         <h1 className="text-2xl font-semibold text-orange-950">{session.restaurant_name}</h1>
         <p className="shrink-0 text-sm text-orange-950/70">Table {session.table}</p>
       </header>
+
+      <Welcome token={token} items={items} ordered={!!orders.data?.some((o) => o.status !== "cancelled")}
+        onAgain={(lines) => update(lines.reduce(addLine, cart))} />
 
       {!!orders.data?.length && (
         <Card className="mt-4">

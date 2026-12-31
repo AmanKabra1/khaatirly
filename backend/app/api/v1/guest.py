@@ -1,11 +1,14 @@
+from uuid import UUID
+
 from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import Guest
 from app.integrations import hub
+from app.schemas.loyalty import Phone, Welcome
 from app.schemas.menu import Menu
 from app.schemas.ordering import GuestSession, JoinTable, OrderIn, OrderOut, PlacedOrder
 from app.schemas.service import RequestIn, RequestOut, Wifi
-from app.services import management, ordering, service_requests
+from app.services import loyalty, management, ordering, service_requests
 
 router = APIRouter()
 
@@ -47,3 +50,20 @@ def ring(body: RequestIn, guest: Guest, later: BackgroundTasks):
     request = service_requests.ring(guest.restaurant_id, guest.subject, body.kind)
     later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
     return request
+
+
+@router.post("/guest/welcome", response_model=Welcome)
+def welcome(body: Phone, guest: Guest):
+    return loyalty.welcome(guest.restaurant_id, guest.subject, body.visitor)
+
+
+@router.post("/guest/gifts/{offer_id}", response_model=Welcome)
+def claim_gift(offer_id: UUID, body: Phone, guest: Guest, later: BackgroundTasks):
+    result = loyalty.claim_gift(guest.restaurant_id, guest.subject, body.visitor, offer_id)
+    later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
+    return result
+
+
+@router.post("/guest/forget", status_code=204)
+def forget(body: Phone, guest: Guest):
+    loyalty.forget(guest.restaurant_id, guest.subject, body.visitor)

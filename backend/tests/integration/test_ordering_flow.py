@@ -16,6 +16,10 @@ from app.services import auth, ordering
 client = TestClient(app)
 PASSWORD = "test-password-123"
 TABLES = (
+    "gift_claim",
+    "visit",
+    "visitor",
+    "offer",
     "order_item",
     "customer_order",
     "service_request",

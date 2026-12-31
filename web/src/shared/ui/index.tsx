@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { Diet } from "../api/types";
 
 export function Button({ className = "", quiet = false, ...props }:
@@ -14,12 +14,36 @@ export function Button({ className = "", quiet = false, ...props }:
   );
 }
 
-export function Field({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+/** A password or PIN field gets an eye button to show what was typed. */
+export function Field({ label, type, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  const secret = type === "password";
   return (
-    <label className="grid gap-1 text-sm font-medium">
-      {label}
-      <input {...props} className="min-h-11 rounded-lg border border-orange-900/30 bg-white px-3 text-base" />
-    </label>
+    <div className="grid gap-1 text-sm font-medium">
+      <label htmlFor={id}>{label}</label>
+      <div className="relative grid">
+        <input {...props} id={id} type={secret && shown ? "text" : type}
+          className={`min-h-11 w-full min-w-0 rounded-lg border border-orange-900/30 bg-white px-3 text-base ${secret ? "pr-12" : ""}`} />
+        {secret && (
+          <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown}
+            aria-label={shown ? "Hide what you typed" : "Show what you typed"}
+            className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-lg text-orange-900 focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:outline-none">
+            <Eye open={shown} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Eye({ open }: { open: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {!open && <path d="M4 4l16 16" />}
+    </svg>
   );
 }
 

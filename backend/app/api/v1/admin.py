@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import Owner
 from app.integrations import hub
+from app.schemas.loyalty import OfferIn, OfferOut
 from app.schemas.menu import CategoryIn, CategoryOut, ItemIn, ItemOut, Menu
 from app.schemas.menu_import import (
     DraftMenu,
@@ -14,7 +15,7 @@ from app.schemas.menu_import import (
 )
 from app.schemas.ordering import StaffIn, StaffOut, TableIn, TableOut
 from app.schemas.service import Wifi
-from app.services import management, menu_import, service_requests
+from app.services import loyalty, management, menu_import, service_requests
 
 router = APIRouter(prefix="/admin")
 
@@ -101,3 +102,23 @@ def wifi(owner: Owner):
 @router.put("/wifi", response_model=Wifi)
 def save_wifi(body: Wifi, owner: Owner):
     return service_requests.save_wifi(owner.restaurant_id, body)
+
+
+@router.get("/offers", response_model=list[OfferOut])
+def offers(owner: Owner):
+    return loyalty.list_offers(owner.restaurant_id)
+
+
+@router.post("/offers", response_model=OfferOut, status_code=201)
+def add_offer(body: OfferIn, owner: Owner):
+    return loyalty.save_offer(owner.restaurant_id, body)
+
+
+@router.put("/offers/{offer_id}", response_model=OfferOut)
+def change_offer(offer_id: UUID, body: OfferIn, owner: Owner):
+    return loyalty.save_offer(owner.restaurant_id, body, offer_id)
+
+
+@router.delete("/offers/{offer_id}", status_code=204)
+def remove_offer(offer_id: UUID, owner: Owner):
+    loyalty.delete_offer(owner.restaurant_id, offer_id)

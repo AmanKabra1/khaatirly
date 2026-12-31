@@ -161,14 +161,14 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         </Card>
       )}
 
-      <ServiceBell token={token} raised={!!cart.length} />
-
-      {!!cart.length && (
-        <a href="#cart" className="fixed inset-x-4 bottom-4 mx-auto flex max-w-2xl justify-between gap-3 rounded-xl bg-orange-900 px-4 py-3 font-semibold text-white shadow-lg">
-          <span>View cart ({cart.reduce((n, l) => n + l.qty, 0)})</span>
-          <span className="tabular-nums">{formatPaise(cartTotal(cart, items))}</span>
-        </a>
-      )}
+      <ServiceBell token={token}>
+        {!!cart.length && (
+          <a href="#cart" className="flex min-h-12 flex-1 items-center justify-between gap-3 rounded-xl bg-orange-900 px-4 font-semibold text-white">
+            <span>View cart ({cart.reduce((n, l) => n + l.qty, 0)})</span>
+            <span className="tabular-nums">{formatPaise(cartTotal(cart, items))}</span>
+          </a>
+        )}
+      </ServiceBell>
     </main>
   );
 }

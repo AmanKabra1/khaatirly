@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { RequestKind, ServiceRequest, Wifi } from "../../shared/api/types";
 import { REQUESTS } from "../../shared/requests";
 import { Button, ErrorText } from "../../shared/ui";
 
-export function ServiceBell({ token, raised }: { token: string; raised: boolean }) {
+/** The bar along the bottom: the cart link, when there is one, and the bell beside it. */
+export function ServiceBell({ token, children }: { token: string; children?: ReactNode }) {
   const queries = useQueryClient();
   const [open, setOpen] = useState(false);
   const mine = useQuery({
@@ -20,23 +21,37 @@ export function ServiceBell({ token, raised }: { token: string; raised: boolean 
   });
   const waiting = new Set(mine.data?.map((r) => r.kind));
 
+  // On the window: a tapped button is disabled or removed, so focus leaves the panel.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}
-        aria-label={waiting.size ? `Service bell, ${waiting.size} waiting` : "Service bell"}
-        className={`fixed right-4 z-20 grid size-16 cursor-pointer place-items-center rounded-full bg-orange-600 text-3xl shadow-xl focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:outline-none ${raised ? "bottom-20" : "bottom-4"}`}>
-        <span aria-hidden>🔔</span>
-        {!!waiting.size && (
-          <span aria-hidden className="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-orange-950 text-sm font-bold text-white">
-            {waiting.size}
-          </span>
-        )}
-      </button>
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-orange-900/10 bg-orange-50 px-4 py-3">
+        <div className="mx-auto flex max-w-2xl gap-3">
+          {children}
+          <button type="button" onClick={() => setOpen(true)}
+            aria-label={waiting.size ? `Call staff, ${waiting.size} waiting` : "Call staff"}
+            className={`relative flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-900/25 bg-white font-semibold focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:outline-none ${children ? "w-14 shrink-0" : "flex-1"}`}>
+            <span aria-hidden className="text-2xl">🔔</span>
+            {!children && "Call staff"}
+            {!!waiting.size && (
+              <span aria-hidden className="absolute -top-2 -right-1 grid size-6 place-items-center rounded-full bg-orange-950 text-sm font-bold text-white">
+                {waiting.size}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
 
       {open && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="How can we help?"
-            onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            onClick={(e) => e.stopPropagation()}
             className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-orange-50 p-5 shadow-2xl sm:mb-4 sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold">How can we help?</h2>

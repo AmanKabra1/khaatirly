@@ -27,7 +27,7 @@ export function OwnerPage() {
   const [tab, setTab] = useState<"Menu" | "Tables" | "Staff" | "Wi-Fi">("Menu");
   return (
     <>
-      <div className="mb-4 flex gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         {(["Menu", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
           <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
         ))}

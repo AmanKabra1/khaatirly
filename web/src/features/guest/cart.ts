@@ -23,6 +23,15 @@ export function changeQty(cart: CartLine[], index: number, by: number): CartLine
     .filter((c) => c.qty > 0);
 }
 
+export const qtyOf = (cart: CartLine[], itemId: string) =>
+  cart.reduce((sum, line) => sum + (line.item_id === itemId ? line.qty : 0), 0);
+
+/** The − beside a dish takes from the line of that dish added last. */
+export function removeOne(cart: CartLine[], itemId: string): CartLine[] {
+  const last = cart.map((c) => c.item_id).lastIndexOf(itemId);
+  return last < 0 ? cart : changeQty(cart, last, -1);
+}
+
 /** Estimate for display. The server calculates the real total. */
 export function cartTotal(cart: CartLine[], items: Item[]) {
   return cart.reduce((sum, line) => {

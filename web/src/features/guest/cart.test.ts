@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Item } from "../../shared/api/types";
 import { toPaise } from "../../shared/money";
-import { addLine, cartTotal, changeQty, newKey } from "./cart";
+import { addLine, cartTotal, changeQty, newKey, qtyOf, removeOne } from "./cart";
 
 const item = {
   id: "a",
@@ -19,6 +19,13 @@ test("joins identical lines and keeps different ones apart", () => {
 
 test("removes a line at zero", () => {
   expect(changeQty([plain], 0, -1)).toEqual([]);
+});
+
+test("counts one dish across lines and removes the latest first", () => {
+  const cart = addLine(addLine([], plain), { ...plain, options: ["Cheese"] });
+  expect(qtyOf(cart, "a")).toBe(2);
+  expect(removeOne(cart, "a")).toEqual([plain]);
+  expect(removeOne(cart, "other")).toBe(cart);
 });
 
 test("reads prices and makes distinct order keys", () => {

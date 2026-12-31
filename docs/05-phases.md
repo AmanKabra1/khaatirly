@@ -71,3 +71,5 @@ The owner photographs a menu or pastes text, checks the drafts, then adds them. 
   The rest wait. The owner can raise the limit or give any task to any on-duty waiter.
 - Waiters have their own screen. The owner has a live floor view. Guests see their order's progress.
 - Not built: offering a task for accept or pass, and alerts for a long wait.
+
+Phase 1 check passed on 2026-12-31: an order placed from a real phone reached the server.

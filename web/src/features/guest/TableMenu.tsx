@@ -4,8 +4,9 @@ import { ApiError, call } from "../../shared/api/client";
 import type { Diet, GuestSession, Item, Menu, Order } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { formatPaise } from "../../shared/money";
-import { Button, Card, DietMark, ErrorText } from "../../shared/ui";
-import { addLine, cartTotal, changeQty, newKey, type CartLine } from "./cart";
+import { Button, DietMark, ErrorText } from "../../shared/ui";
+import { addLine, cartTotal, changeQty, newKey, qtyOf, removeOne, type CartLine } from "./cart";
+import { CartSheet } from "./CartSheet";
 import { OrderTracker } from "./OrderTracker";
 import { ServiceBell } from "./ServiceBell";
 import { Welcome } from "./Welcome";
@@ -25,6 +26,7 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(0);
   const [wait, setWait] = useState<number | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
   useLive(token);
 
   const menu = useQuery({
@@ -57,9 +59,10 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
       }),
     onSuccess: (order) => {
       setCart([]);
+      setCartOpen(false);
       setOrderKey(newKey());
       setWait(order.wait_minutes);
-      // The status is at the top of the page; the button was at the bottom.
+      // The status is at the top of the page.
       window.scrollTo({ top: 0, behavior: "smooth" });
       void queries.invalidateQueries({ queryKey: ["orders", token] });
     },
@@ -111,6 +114,12 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         </nav>
       )}
 
+      {!shown.length && (
+        <p role="status" className="py-12 text-center">
+          {search ? "No dishes match your search." : `No ${FILTERS[filter][0]} dishes on this menu yet.`}
+        </p>
+      )}
+
       {categories.map((category) => {
         const inCategory = shown.filter((i) => i.category_id === category.id);
         if (!inCategory.length) return null;
@@ -119,52 +128,51 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
             <h2 className="flex items-center gap-3 text-center text-2xl font-semibold text-orange-900 before:h-px before:flex-1 before:bg-orange-400 after:h-px after:flex-1 after:bg-orange-400">{category.name}</h2>
             <div className="mt-1 divide-y divide-orange-900/10">
               {inCategory.map((item) => (
-                <Dish key={item.id} item={item} onAdd={(line) => update(addLine(cart, line))} />
+                <Dish key={item.id} item={item} qty={qtyOf(cart, item.id)}
+                  onAdd={(line) => update(addLine(cart, line))}
+                  onRemove={() => update(removeOne(cart, item.id))} />
               ))}
             </div>
           </section>
         );
       })}
 
-      {!!cart.length && (
-        <Card className="mt-6">
-          <h2 id="cart" className="scroll-mt-16 font-semibold">Your cart</h2>
-          {cart.map((line, index) => (
-            <div key={index} className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-sm">
-                {items.find((i) => i.id === line.item_id)?.name ?? "Removed item"}
-                <span className="block opacity-70">{[...line.options, line.note].filter(Boolean).join(", ")}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <Button quiet aria-label="One less" onClick={() => update(changeQty(cart, index, -1))}>−</Button>
-                {line.qty}
-                <Button quiet aria-label="One more" onClick={() => update(changeQty(cart, index, 1))}>+</Button>
-              </span>
-            </div>
-          ))}
-          <ErrorText error={place.error} />
-          <Button className="mt-3 w-full" disabled={place.isPending} onClick={() => place.mutate()}>
-            Place order · {formatPaise(cartTotal(cart, items))}
-          </Button>
-          <p className="mt-1 text-center text-xs">Taxes, if any, are added on the bill.</p>
-        </Card>
-      )}
-
       <ServiceBell token={token}>
         {!!cart.length && (
-          <a href="#cart" className="flex min-h-12 flex-1 items-center justify-between gap-3 rounded-xl bg-orange-900 px-4 font-semibold text-white">
+          <button type="button" onClick={() => setCartOpen(true)}
+            className="flex min-h-12 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl bg-orange-900 px-4 font-semibold text-white focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:outline-none">
             <span>View cart ({cart.reduce((n, l) => n + l.qty, 0)})</span>
             <span className="tabular-nums">{formatPaise(cartTotal(cart, items))}</span>
-          </a>
+          </button>
         )}
       </ServiceBell>
+
+      {cartOpen && !!cart.length && (
+        <CartSheet cart={cart} items={items} busy={place.isPending} error={place.error}
+          onChange={(index, by) => update(changeQty(cart, index, by))}
+          onPlace={() => place.mutate()} onClose={() => setCartOpen(false)} />
+      )}
     </main>
   );
 }
 
-function Dish({ item, onAdd }: { item: Item; onAdd: (line: CartLine) => void }) {
+interface DishProps {
+  item: Item;
+  qty: number;
+  onAdd: (line: CartLine) => void;
+  onRemove: () => void;
+}
+
+function Dish({ item, qty, onAdd, onRemove }: DishProps) {
   const [options, setOptions] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  // Adds with whatever add-ons and note are chosen at that moment.
+  const add = () => {
+    const offered = item.options.map((o) => o.name).filter((n) => options.includes(n));
+    onAdd({ item_id: item.id, qty: 1, options: offered, note: note.trim() });
+    setOptions([]);
+    setNote("");
+  };
   return (
     <article className="py-3">
       {/* Set like a printed menu card: the name, a dotted leader, the price. */}
@@ -194,16 +202,27 @@ function Dish({ item, onAdd }: { item: Item; onAdd: (line: CartLine) => void }) 
             </details>
           )}
         </div>
-        <Button quiet className="mt-1 min-w-20 shrink-0" disabled={item.sold_out}
-          onClick={() => {
-            const offered = item.options.map((o) => o.name).filter((n) => options.includes(n));
-            onAdd({ item_id: item.id, qty: 1, options: offered, note: note.trim() });
-            setOptions([]);
-            setNote("");
-          }}>
-          {item.sold_out ? "Sold out" : "Add"}
-        </Button>
+        {qty > 0 && !item.sold_out ? (
+          <div className="mt-1 flex shrink-0 items-center rounded-xl bg-orange-900 text-white">
+            <Step label={`One less ${item.name}`} onClick={onRemove}>−</Step>
+            <output aria-label={`${item.name} in cart`} className="min-w-6 text-center font-bold tabular-nums">{qty}</output>
+            <Step label={`One more ${item.name}`} onClick={add}>+</Step>
+          </div>
+        ) : (
+          <Button quiet className="mt-1 min-w-20 shrink-0" disabled={item.sold_out} onClick={add}>
+            {item.sold_out ? "Sold out" : "Add"}
+          </Button>
+        )}
       </div>
     </article>
+  );
+}
+
+function Step({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick}
+      className="grid size-11 cursor-pointer place-items-center rounded-xl text-xl font-bold focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none active:scale-90">
+      {children}
+    </button>
   );
 }

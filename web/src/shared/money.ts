@@ -1,4 +1,4 @@
-const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", trailingZeroDisplay: "stripIfInteger" } as Intl.NumberFormatOptions);
 
 export const formatPaise = (paise: number) => rupees.format(paise / 100);
 /** "240.50" to 24050. Returns null if it is not a price. */

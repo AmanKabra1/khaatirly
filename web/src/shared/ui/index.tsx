@@ -31,14 +31,24 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return <div className={`rounded-2xl border border-orange-900/10 bg-white p-4 shadow-sm ${className}`}>{children}</div>;
 }
 
-const DIETS: Record<Diet, [string, string]> = {
-  veg: ["Veg", "text-green-700 border-green-700"],
-  jain: ["Jain", "text-green-700 border-green-700"],
-  egg: ["Egg", "text-amber-700 border-amber-700"],
-  nonveg: ["Non-veg", "text-red-700 border-red-700"],
+// The square mark printed on Indian menus and packets. Jain and egg also need the word.
+const DIETS: Record<Diet, { name: string; color: string; word?: string }> = {
+  veg: { name: "Veg", color: "text-green-700" },
+  jain: { name: "Jain", color: "text-green-700", word: "Jain" },
+  egg: { name: "Egg", color: "text-amber-700", word: "Egg" },
+  nonveg: { name: "Non-veg", color: "text-red-800" },
 };
 
 export function DietMark({ diet }: { diet: Diet }) {
-  const [text, color] = DIETS[diet];
-  return <span className={`rounded border px-1.5 text-xs font-semibold ${color}`}>{text}</span>;
+  const { name, color, word } = DIETS[diet];
+  return (
+    <span className={`inline-flex items-center gap-1 align-middle text-xs font-semibold ${color}`}>
+      <svg role="img" aria-label={name} viewBox="0 0 16 16" className="size-4 shrink-0 fill-current">
+        <title>{name}</title>
+        <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        {diet === "nonveg" ? <path d="M8 4.5 12 11.5H4Z" /> : <circle cx="8" cy="8" r="3.5" />}
+      </svg>
+      {word && <span aria-hidden="true">{word}</span>}
+    </span>
+  );
 }

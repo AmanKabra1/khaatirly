@@ -6,6 +6,7 @@ import { useLive } from "../../shared/live/useLive";
 import { formatPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText } from "../../shared/ui";
 import { addLine, cartTotal, changeQty, newKey, type CartLine } from "./cart";
+import { ServiceBell } from "./ServiceBell";
 
 const STATUS: Record<OrderStatus, string> = {
   placed: "Sent to the kitchen",
@@ -79,7 +80,7 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
   );
 
   return (
-    <main className="mx-auto max-w-2xl p-4 pb-24">
+    <main className="mx-auto max-w-2xl p-4 pb-40">
       <header className="flex items-baseline justify-between gap-3 border-b-2 border-orange-900 pb-3">
         <h1 className="text-2xl font-semibold text-orange-950">{session.restaurant_name}</h1>
         <p className="shrink-0 text-sm text-orange-950/70">Table {session.table}</p>
@@ -159,6 +160,8 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
           <p className="mt-1 text-center text-xs">Taxes, if any, are added on the bill.</p>
         </Card>
       )}
+
+      <ServiceBell token={token} raised={!!cart.length} />
 
       {!!cart.length && (
         <a href="#cart" className="fixed inset-x-4 bottom-4 mx-auto flex max-w-2xl justify-between gap-3 rounded-xl bg-orange-900 px-4 py-3 font-semibold text-white shadow-lg">

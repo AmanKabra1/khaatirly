@@ -18,6 +18,7 @@ PASSWORD = "test-password-123"
 TABLES = (
     "order_item",
     "customer_order",
+    "service_request",
     "table_session",
     "refresh_token",
     "menu_item",

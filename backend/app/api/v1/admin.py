@@ -13,7 +13,8 @@ from app.schemas.menu_import import (
     ReadRequest,
 )
 from app.schemas.ordering import StaffIn, StaffOut, TableIn, TableOut
-from app.services import management, menu_import
+from app.schemas.service import Wifi
+from app.services import management, menu_import, service_requests
 
 router = APIRouter(prefix="/admin")
 
@@ -90,3 +91,13 @@ def publish_menu(body: ImportRequest, owner: Owner, later: BackgroundTasks):
     result = menu_import.publish(owner.restaurant_id, body)
     later.add_task(hub.publish, owner.restaurant_id, "menu.changed")
     return result
+
+
+@router.get("/wifi", response_model=Wifi)
+def wifi(owner: Owner):
+    return service_requests.wifi(owner.restaurant_id)
+
+
+@router.put("/wifi", response_model=Wifi)
+def save_wifi(body: Wifi, owner: Owner):
+    return service_requests.save_wifi(owner.restaurant_id, body)

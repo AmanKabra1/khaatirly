@@ -17,6 +17,8 @@ class Restaurant(Identified, Base):
     gst_type: Mapped[str] = mapped_column(default="unregistered")
     gstin: Mapped[str | None]
     upi_id: Mapped[str | None]
+    wifi_name: Mapped[str | None]
+    wifi_password: Mapped[str | None]
     status: Mapped[str] = mapped_column(default="active")
 
 

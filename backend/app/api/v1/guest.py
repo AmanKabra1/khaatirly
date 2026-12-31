@@ -4,7 +4,8 @@ from app.api.deps import Guest
 from app.integrations import hub
 from app.schemas.menu import Menu
 from app.schemas.ordering import GuestSession, JoinTable, OrderIn, OrderOut, PlacedOrder
-from app.services import management, ordering
+from app.schemas.service import RequestIn, RequestOut, Wifi
+from app.services import management, ordering, service_requests
 
 router = APIRouter()
 
@@ -29,3 +30,20 @@ def place(body: OrderIn, guest: Guest, later: BackgroundTasks):
     order = ordering.place_order(guest.restaurant_id, guest.subject, body)
     later.add_task(hub.publish, guest.restaurant_id, "order.created", guest.subject)
     return order
+
+
+@router.get("/guest/wifi", response_model=Wifi)
+def wifi(guest: Guest):
+    return service_requests.guest_wifi(guest.restaurant_id, guest.subject)
+
+
+@router.get("/guest/requests", response_model=list[RequestOut])
+def my_requests(guest: Guest):
+    return service_requests.mine(guest.restaurant_id, guest.subject)
+
+
+@router.post("/requests", response_model=RequestOut, status_code=201)
+def ring(body: RequestIn, guest: Guest, later: BackgroundTasks):
+    request = service_requests.ring(guest.restaurant_id, guest.subject, body.kind)
+    later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
+    return request

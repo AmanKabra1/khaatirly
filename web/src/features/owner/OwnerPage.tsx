@@ -6,6 +6,7 @@ import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/ty
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
 import { ImportMenu } from "./import/ImportMenu";
+import { WifiTab } from "./WifiTab";
 
 type Request = { path: string; method: string; body?: unknown };
 
@@ -23,15 +24,15 @@ const values = (event: FormEvent<HTMLFormElement>) => {
 };
 
 export function OwnerPage() {
-  const [tab, setTab] = useState<"Menu" | "Tables" | "Staff">("Menu");
+  const [tab, setTab] = useState<"Menu" | "Tables" | "Staff" | "Wi-Fi">("Menu");
   return (
     <>
       <div className="mb-4 flex gap-2 print:hidden">
-        {(["Menu", "Tables", "Staff"] as const).map((name) => (
+        {(["Menu", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
           <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
         ))}
       </div>
-      {tab === "Menu" ? <MenuTab /> : tab === "Tables" ? <TablesTab /> : <StaffTab />}
+      {tab === "Menu" ? <MenuTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : <WifiTab />}
     </>
   );
 }

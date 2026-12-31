@@ -43,3 +43,11 @@ Differences from the plan, to revisit:
 ## Menu scanning (brought forward from Phase 5, 2026-12-30)
 
 The owner photographs a menu or pastes text, checks the drafts, then adds them. Existing items are never overwritten. Without an API key a free on-device reader (Tesseract, English only) is used. With a key, Claude reads the photo (`MENU_AI_MODEL`, default `claude-opus-5-6`; `claude-haiku-5-5` costs far less and is worth comparing on real menus). The AI path is tested with a stand-in only, not against the real API.
+
+## Added after Phase 1: service bell and Wi-Fi
+
+- Guests tap the bell for a waiter, water, the bill, spoons and napkins, table cleaning or help.
+- Calls show on the Kitchen screen until someone taps Done. Closing the table clears them.
+- The owner sets the Wi-Fi under Manage, then Wi-Fi. Only guests at an open table can see it.
+- Phase 2 will send these calls to a free waiter. "Bring the bill" only calls staff until billing exists.
+

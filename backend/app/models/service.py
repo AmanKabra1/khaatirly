@@ -1,0 +1,24 @@
+from uuid import UUID
+
+from sqlalchemy import ForeignKey, Index, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, Identified
+
+
+class ServiceRequest(Identified, Base):
+    __tablename__ = "service_request"
+    __table_args__ = (
+        Index(
+            "uq_service_request_one_open",
+            "session_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
+
+    restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
+    session_id: Mapped[UUID] = mapped_column(ForeignKey("table_session.id"), index=True)
+    kind: Mapped[str]
+    status: Mapped[str] = mapped_column(default="open")

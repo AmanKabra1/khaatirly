@@ -13,6 +13,7 @@ from app.core.errors import Conflict, NotFound
 from app.models import Category, DiningTable, MenuItem, Restaurant, Staff, TableSession
 from app.repositories import menu as menu_repo
 from app.repositories import ordering as order_repo
+from app.repositories import service as service_repo
 from app.repositories import staff as staff_repo
 from app.schemas.menu import CategoryIn, CategoryOut, ItemIn, ItemOut, Menu
 from app.schemas.ordering import StaffIn, StaffOut, TableOut
@@ -112,6 +113,7 @@ def close_table(restaurant_id: UUID, table_id: UUID) -> UUID | None:
             return None
         if any(o.status in order_repo.ACTIVE for o in order_repo.orders_of_session(db, current.id)):
             raise Conflict("Serve or cancel this table's orders first")
+        service_repo.finish_all(db, current.id)
         current.status = "closed"
         return current.id
 

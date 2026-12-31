@@ -35,3 +35,6 @@ export interface Tokens {
   restaurant_code: string;
 }
 export interface GuestSession { token: string; table: string; restaurant_name: string }
+export type RequestKind = "waiter" | "water" | "bill" | "cutlery" | "clean" | "help";
+export interface ServiceRequest { id: string; kind: RequestKind; created_at: string; table: string | null }
+export interface Wifi { wifi_name: string; wifi_password: string }

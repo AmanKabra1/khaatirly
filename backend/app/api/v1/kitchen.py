@@ -5,7 +5,8 @@ from fastapi import APIRouter, BackgroundTasks
 from app.api.deps import Kitchen
 from app.integrations import hub
 from app.schemas.ordering import OrderOut, StatusChange, TableOut
-from app.services import management, ordering
+from app.schemas.service import RequestOut
+from app.services import management, ordering, service_requests
 
 router = APIRouter()
 
@@ -36,3 +37,14 @@ def close_table(table_id: UUID, staff: Kitchen, later: BackgroundTasks):
     session_id = management.close_table(staff.restaurant_id, table_id)
     if session_id:
         later.add_task(hub.publish, staff.restaurant_id, "table.closed", session_id)
+
+
+@router.get("/floor/requests", response_model=list[RequestOut])
+def requests(staff: Kitchen):
+    return service_requests.waiting(staff.restaurant_id)
+
+
+@router.post("/floor/requests/{request_id}/done", status_code=204)
+def finish_request(request_id: UUID, staff: Kitchen, later: BackgroundTasks):
+    session_id = service_requests.done(staff.restaurant_id, request_id)
+    later.add_task(hub.publish, staff.restaurant_id, "request.done", session_id)

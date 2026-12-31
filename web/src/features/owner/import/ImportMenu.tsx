@@ -14,7 +14,7 @@ interface Result { added: number; skipped: string[] }
 
 const SENT_TO = { groq: "Groq", claude: "Anthropic" };
 const STEPS = ["Add your menu", "Check the items", "Done"];
-const box = "min-h-11 w-full rounded-lg border border-orange-900/25 bg-white px-3 text-base";
+const box = "min-h-11 w-full min-w-0 rounded-lg border border-orange-900/25 bg-white px-3 text-base";
 const ready = (d: Draft) => !!d.name.trim() && !!d.category.trim() && toPaise(d.price) !== null;
 
 export function ImportMenu({ onClose }: { onClose: () => void }) {
@@ -82,8 +82,8 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
     replace(drafts.map((d, i) => (i === index ? { ...d, ...part } : d)));
 
   return (
-    <section aria-label="Scan your menu" className="mx-auto grid max-w-4xl gap-4">
-      <div className="flex items-center justify-between gap-3">
+    <section aria-label="Scan your menu" className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold">Scan your menu</h2>
         <Button quiet onClick={onClose}>Back to menu</Button>
       </div>
@@ -157,13 +157,13 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
             <Button quiet={!preview} onClick={() => setPreview(true)}>Preview menu</Button>
           </div>
           {preview && <MenuPreview drafts={drafts} />}
-          <div hidden={preview} className={image ? "grid gap-4 lg:grid-cols-[18rem_1fr]" : "grid gap-4"}>
+          <div hidden={preview} className={image ? "grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]" : "grid grid-cols-[minmax(0,1fr)] gap-4"}>
             {image && (
               <img src={image} alt="Your menu" className="w-full rounded-xl border lg:sticky lg:top-20 lg:self-start" />
             )}
-            <div className="grid content-start gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-2">
               {drafts.map((d, i) => (
-                <Card key={i} className={`grid gap-2 sm:grid-cols-[1fr_7rem] ${ready(d) ? "" : "border-red-600!"}`}>
+                <Card key={i} className={`grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem] ${ready(d) ? "" : "border-red-600!"}`}>
                   <input aria-label={`Item ${i + 1} name`} value={d.name} maxLength={80}
                     onChange={(e) => change(i, { name: e.target.value })} className={`${box} font-semibold`} />
                   <input aria-label={`Item ${i + 1} price in rupees`} value={d.price} inputMode="decimal"
@@ -191,7 +191,7 @@ export function ImportMenu({ onClose }: { onClose: () => void }) {
             </label>
             {missing > 0 && <p className="text-sm text-red-700">{missing} item(s) need a name, category or price.</p>}
             <ErrorText error={publish.error} />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button quiet onClick={() => setDrafts([])}>Start again</Button>
               <Button className="flex-1" disabled={!checked || missing > 0 || publish.isPending}
                 onClick={() => publish.mutate()}>

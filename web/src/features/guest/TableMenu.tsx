@@ -179,7 +179,7 @@ function Dish({ item, onAdd }: { item: Item; onAdd: (line: CartLine) => void }) 
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <DietMark diet={item.diet} />
-            <h3 className="font-semibold">{item.name}</h3>
+            <h3 className="min-w-0 font-semibold wrap-anywhere">{item.name}</h3>
           </div>
           <p className="text-sm font-semibold tabular-nums">{formatPaise(item.price_paise)}</p>
           {item.description && <p className="text-sm opacity-70">{item.description}</p>}

@@ -88,7 +88,7 @@ function MenuTab() {
     window.confirm(`Delete ${name}?`) && change.mutate({ path, method: "DELETE" });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <Card className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-orange-100 to-amber-50 lg:col-span-2">
         <div>
           <h2 className="text-lg font-bold">Have an old or handwritten menu?</h2>
@@ -139,17 +139,17 @@ function MenuTab() {
           </Card>
         )}
       </div>
-      <div className="grid content-start gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
         <ErrorText error={change.error} />
         {categories.map((category) => (
           <section key={category.id}>
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{category.name}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="min-w-0 text-lg font-bold wrap-anywhere">{category.name}</h2>
               <Button quiet onClick={() => remove(`/admin/categories/${category.id}`, category.name)}>Delete category</Button>
             </div>
             {items.filter((i) => i.category_id === category.id).map((item) => (
               <Card key={item.id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <span><DietMark diet={item.diet} /> <strong>{item.name}</strong> · {formatPaise(item.price_paise)}</span>
+                <span className="min-w-0 wrap-anywhere"><DietMark diet={item.diet} /> <strong>{item.name}</strong> · {formatPaise(item.price_paise)}</span>
                 <span className="flex gap-2">
                   <Button quiet={!item.sold_out} onClick={() => change.mutate({
                     path: `/admin/items/${item.id}`, method: "PUT", body: { ...item, sold_out: !item.sold_out },

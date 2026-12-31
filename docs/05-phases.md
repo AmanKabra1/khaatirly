@@ -73,3 +73,12 @@ The owner photographs a menu or pastes text, checks the drafts, then adds them. 
 - Not built: offering a task for accept or pass, and alerts for a long wait.
 
 Phase 1 check passed on 2026-12-31: an order placed from a real phone reached the server.
+
+## More built from Phases 2 and 4 (2026-12-31)
+
+- A table keeps one waiter for all its orders and calls until the bill is paid.
+- The bill is made with GST and the owner's discount when asked. The guest picks UPI, cash or card,
+  and staff confirm the money, which closes the table. The owner can also make a bill.
+- Waiting guests see food lines and can play Guess the Dish against other tables.
+- Not built: PDF download, sharing the bill, split bill, super admin, other games, game rewards.
+- Deploy files and steps are ready: [07-phase-0-steps.md](07-phase-0-steps.md).

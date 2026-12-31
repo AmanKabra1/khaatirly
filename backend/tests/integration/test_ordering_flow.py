@@ -16,6 +16,10 @@ from app.services import auth, ordering
 client = TestClient(app)
 PASSWORD = "test-password-123"
 TABLES = (
+    "game_guess",
+    "game_round",
+    "game_player",
+    "bill",
     "gift_claim",
     "visit",
     "visitor",
@@ -74,8 +78,8 @@ def cafe():
     _remove(restaurant_id)
 
 
-def _seat_guest(cafe):
-    table = client.get("/v1/floor/tables", headers=cafe["owner"]).json()[0]
+def _seat_guest(cafe, index=0):
+    table = client.get("/v1/floor/tables", headers=cafe["owner"]).json()[index]
     pin = client.post(f"/v1/floor/tables/{table['id']}/open", headers=cafe["owner"]).json()["pin"]
     joined = client.post("/v1/guest/sessions", json={"qr_token": table["qr_token"], "pin": pin})
     return table, pin, _bearer(joined.json()["token"])

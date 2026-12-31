@@ -19,6 +19,7 @@ from app.models import (
     TableSession,
 )
 from app.models.tenant import new_pin
+from app.repositories import billing as bill_repo
 from app.repositories import loyalty as loyalty_repo
 from app.repositories import menu as menu_repo
 from app.repositories import ordering as order_repo
@@ -142,6 +143,7 @@ def close_table(restaurant_id: UUID, table_id: UUID) -> UUID | None:
             raise Conflict("Serve or cancel this table's orders first")
         service_repo.finish_all(db, current.id)
         loyalty_repo.drop_unclaimed(db, current.id)
+        bill_repo.void_unpaid(db, current.id)
         current.status = "closed"
         return current.id
 

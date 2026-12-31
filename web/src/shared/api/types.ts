@@ -62,8 +62,51 @@ export interface Task {
   status: string;
   created_at: string;
   waiter_id: string | null;
+  bill_id: string | null;
+  method: string | null;
 }
 export interface WaiterLoad { id: string; name: string; on_duty: boolean; load: number }
 export interface Board { orders_per_waiter: number; waiters: WaiterLoad[]; tasks: Task[] }
 export interface MyWork { on_duty: boolean; tasks: Task[] }
 export interface ServiceSettings { self_start: boolean; orders_per_waiter: number }
+export type PayMethod = "upi" | "cash" | "card";
+export interface Bill {
+  id: string;
+  number: string;
+  created_at: string;
+  status: "unpaid" | "paid" | "void";
+  method: PayMethod | null;
+  table: string;
+  restaurant_name: string;
+  document: string;
+  gstin: string | null;
+  lines: { name: string; qty: number; amount_paise: number }[];
+  subtotal_paise: number;
+  discount_paise: number;
+  discount_percent: number;
+  gst_rate: number;
+  cgst_paise: number;
+  sgst_paise: number;
+  total_paise: number;
+  upi_link: string | null;
+}
+export interface BillingSettings {
+  gst_type: "regular" | "composition" | "unregistered";
+  gst_rate: 5 | 18;
+  gstin: string;
+  upi_id: string;
+  discount_percent: number;
+  discount_min_paise: number;
+  games_on: boolean;
+}
+export interface GameState {
+  joined: boolean;
+  round_id: string | null;
+  seconds_left: number;
+  clues: string[];
+  choices: { id: string; name: string }[];
+  guessed: boolean;
+  points_won: number;
+  answer: string | null;
+  scores: { nickname: string; points: number; you: boolean }[];
+}

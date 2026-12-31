@@ -1,0 +1,6 @@
+// The app screens as static files. Build first, with VITE_API_URL and VITE_LIVE_URL set.
+{
+  "name": "khaatirly-web",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

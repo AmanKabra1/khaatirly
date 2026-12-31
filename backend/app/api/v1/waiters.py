@@ -4,8 +4,9 @@ from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import Kitchen, Owner, Waiter
 from app.integrations import hub
+from app.schemas.billing import PayWith
 from app.schemas.floor import Assign, Board, Duty, MyWork, ServiceSettings, TaskKind
-from app.services import dispatch
+from app.services import billing, dispatch
 
 router = APIRouter()
 
@@ -52,3 +53,10 @@ def done(kind: TaskKind, task_id: UUID, waiter: Waiter, later: BackgroundTasks):
     dispatch.run(waiter.restaurant_id)
     event = "order.status" if kind == "order" else "request.done"
     later.add_task(hub.publish, waiter.restaurant_id, event, session_id)
+
+
+@router.post("/waiter/bills/{bill_id}/paid", status_code=204)
+def collected(bill_id: UUID, body: PayWith, waiter: Waiter, later: BackgroundTasks):
+    session_id = billing.paid(waiter.restaurant_id, bill_id, body.method)
+    dispatch.run(waiter.restaurant_id)
+    later.add_task(hub.publish, waiter.restaurant_id, "table.closed", session_id)

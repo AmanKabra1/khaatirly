@@ -3,6 +3,7 @@ import { staffCall, staffStore } from "../../shared/api/client";
 import type { Order, OrderStatus, Table } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { Button, Card, ErrorText } from "../../shared/ui";
+import { Bills } from "./Bills";
 import { Calls } from "./Calls";
 import { Gifts } from "./Gifts";
 
@@ -38,6 +39,7 @@ export function KitchenPage() {
     <>
       <ErrorText error={orders.error ?? action.error} />
       <Calls />
+      <Bills />
       <Gifts />
       <h2 className="text-xl font-bold">Orders</h2>
       {orders.data?.length === 0 && <p className="mt-2">No open orders.</p>}

@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, call } from "../../shared/api/client";
-import type { Diet, GuestSession, Item, Menu, Order } from "../../shared/api/types";
+import type { Bill, Diet, GuestSession, Item, Menu, Order } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { formatPaise } from "../../shared/money";
 import { Button, DietMark, ErrorText } from "../../shared/ui";
+import { BillCard, PaidScreen } from "./BillCard";
 import { addLine, cartTotal, changeQty, newKey, qtyOf, removeOne, type CartLine } from "./cart";
 import { CartSheet } from "./CartSheet";
 import { OrderTracker } from "./OrderTracker";
 import { ServiceBell } from "./ServiceBell";
+import { WhileYouWait } from "./WhileYouWait";
 import { Welcome } from "./Welcome";
 
 const FILTERS: [string, Diet[]][] = [
@@ -37,12 +39,21 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
   const orders = useQuery({
     queryKey: ["orders", token],
     queryFn: () => call<Order[]>("/guest/orders", { token }),
-    refetchInterval: 10_000,
+    // Live updates arrive at once. This is the fallback when the live link is down.
+    refetchInterval: 4_000,
+  });
+  const bill = useQuery({
+    queryKey: ["bill", token],
+    queryFn: () => call<Bill | null>("/guest/bill", { token }),
+    refetchInterval: 4_000,
   });
   const ended = orders.error instanceof ApiError && orders.error.status === 401;
+  const paid = bill.data?.status === "paid";
+  const { refetch: checkBill } = bill;
   useEffect(() => {
-    if (ended) onEnded();
-  }, [ended, onEnded]);
+    // A table also closes when its bill is paid. Then the guest sees the paid bill.
+    if (ended && !paid) void checkBill().then((r) => r.data?.status !== "paid" && onEnded());
+  }, [ended, paid, checkBill, onEnded]);
 
   // A changed cart is a new order. A retry of the same cart keeps its key.
   const update = (next: CartLine[]) => {
@@ -65,9 +76,11 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
       // The status is at the top of the page.
       window.scrollTo({ top: 0, behavior: "smooth" });
       void queries.invalidateQueries({ queryKey: ["orders", token] });
+      void queries.invalidateQueries({ queryKey: ["bill", token] });
     },
   });
 
+  if (paid) return <PaidScreen bill={bill.data!} onDone={onEnded} />;
   if (!menu.data) {
     return <p className="p-6">{menu.error ? menu.error.message : "Loading the menu…"}</p>;
   }
@@ -90,6 +103,14 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         onAgain={(lines) => update(lines.reduce(addLine, cart))} />
 
       {!!orders.data?.length && <OrderTracker orders={orders.data} wait={wait} />}
+      {orders.data?.some((o) => o.status !== "cancelled") && (
+        <>
+          <WhileYouWait token={token}
+            waiting={orders.data.some((o) => o.status !== "cancelled" && o.status !== "served")} />
+          <BillCard token={token} bill={bill.data ?? null}
+            served={orders.data.every((o) => o.status === "served" || o.status === "cancelled")} />
+        </>
+      )}
 
       <input aria-label="Search the menu" placeholder="Search the menu" value={search}
         onChange={(e) => setSearch(e.target.value)}

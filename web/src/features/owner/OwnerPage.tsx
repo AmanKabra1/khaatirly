@@ -5,6 +5,7 @@ import { staffCall, staffStore } from "../../shared/api/client";
 import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/types";
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
+import { BillingTab } from "./BillingTab";
 import { FloorTab } from "./FloorTab";
 import { ImportMenu } from "./import/ImportMenu";
 import { OffersTab } from "./OffersTab";
@@ -26,15 +27,15 @@ const values = (event: FormEvent<HTMLFormElement>) => {
 };
 
 export function OwnerPage() {
-  const [tab, setTab] = useState<"Floor" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi">("Menu");
+  const [tab, setTab] = useState<"Floor" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi" | "Billing">("Menu");
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        {(["Floor", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi"] as const).map((name) => (
+        {(["Floor", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi", "Billing"] as const).map((name) => (
           <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
         ))}
       </div>
-      {tab === "Floor" ? <FloorTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : <WifiTab />}
+      {tab === "Floor" ? <FloorTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : tab === "Wi-Fi" ? <WifiTab /> : <BillingTab />}
     </>
   );
 }

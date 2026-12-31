@@ -25,6 +25,10 @@ class TableSession(Identified, Base):
     pin: Mapped[str]
     failed_pins: Mapped[int] = mapped_column(default=0)
     status: Mapped[str] = mapped_column(default="open")
+    # Stays with the table until the bill is paid.
+    waiter_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("staff.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Order(Identified, Base):

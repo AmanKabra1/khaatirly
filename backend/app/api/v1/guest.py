@@ -1,14 +1,18 @@
+from contextlib import suppress
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import Guest
+from app.core.errors import Conflict
 from app.integrations import hub
+from app.schemas.billing import BillOut, PayWith
+from app.schemas.game import GameState, Guess, Join
 from app.schemas.loyalty import Phone, Welcome
 from app.schemas.menu import Menu
 from app.schemas.ordering import GuestSession, JoinTable, OrderIn, OrderOut, PlacedOrder
 from app.schemas.service import RequestIn, RequestOut, Wifi
-from app.services import dispatch, loyalty, management, ordering, service_requests
+from app.services import billing, dispatch, game, loyalty, management, ordering, service_requests
 
 router = APIRouter()
 
@@ -49,6 +53,10 @@ def my_requests(guest: Guest):
 @router.post("/requests", response_model=RequestOut, status_code=201)
 def ring(body: RequestIn, guest: Guest, later: BackgroundTasks):
     request = service_requests.ring(guest.restaurant_id, guest.subject, body.kind)
+    if body.kind == "bill":
+        # So the waiter arrives knowing the amount. Nothing ordered means nothing to make.
+        with suppress(Conflict):
+            billing.ask(guest.restaurant_id, guest.subject)
     dispatch.run(guest.restaurant_id)
     later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
     return request
@@ -69,3 +77,38 @@ def claim_gift(offer_id: UUID, body: Phone, guest: Guest, later: BackgroundTasks
 @router.post("/guest/forget", status_code=204)
 def forget(body: Phone, guest: Guest):
     loyalty.forget(guest.restaurant_id, guest.subject, body.visitor)
+
+
+@router.get("/guest/bill", response_model=BillOut | None)
+def bill(guest: Guest):
+    return billing.guest_bill(guest.restaurant_id, guest.subject)
+
+
+@router.post("/guest/bill", response_model=BillOut)
+def ask_bill(guest: Guest, later: BackgroundTasks):
+    result = billing.ask(guest.restaurant_id, guest.subject)
+    later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
+    return result
+
+
+@router.post("/guest/bill/pay", response_model=BillOut)
+def pay_with(body: PayWith, guest: Guest, later: BackgroundTasks):
+    result = billing.choose_method(guest.restaurant_id, guest.subject, body.method)
+    dispatch.run(guest.restaurant_id)
+    later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
+    return result
+
+
+@router.get("/guest/game", response_model=GameState)
+def game_state(guest: Guest):
+    return game.state(guest.restaurant_id, guest.subject)
+
+
+@router.post("/guest/game/join", response_model=GameState)
+def game_join(body: Join, guest: Guest):
+    return game.join(guest.restaurant_id, guest.subject, body.nickname)
+
+
+@router.post("/guest/game/guess", response_model=GameState)
+def game_guess(body: Guess, guest: Guest):
+    return game.guess(guest.restaurant_id, guest.subject, body.round_id, body.item_id)

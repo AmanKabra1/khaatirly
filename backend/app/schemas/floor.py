@@ -15,6 +15,9 @@ class Task(BaseModel):
     status: str
     created_at: datetime
     waiter_id: UUID | None
+    # Set on a bill call, so the waiter can mark it paid.
+    bill_id: UUID | None = None
+    method: str | None = None
 
 
 class WaiterLoad(BaseModel):

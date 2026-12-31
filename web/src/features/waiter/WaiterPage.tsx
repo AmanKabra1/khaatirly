@@ -73,7 +73,17 @@ export function WaiterPage() {
               {call ? "Table is calling" : ready ? "Pick up from the kitchen" : "Kitchen is cooking"}
             </p>
             <p className="wrap-anywhere">{task.title}</p>
-            {(call || ready) && (
+            {task.bill_id ? (
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <p className="col-span-3 text-sm font-semibold">Money received by:</p>
+                {(["cash", "upi", "card"] as const).map((method) => (
+                  <Button key={method} quiet={task.method !== method} disabled={change.isPending}
+                    onClick={() => change.mutate({ path: `/waiter/bills/${task.bill_id}/paid`, body: { method } })}>
+                    {method === "upi" ? "UPI" : method === "cash" ? "Cash" : "Card"}
+                  </Button>
+                ))}
+              </div>
+            ) : (call || ready) && (
               <Button className="mt-3 w-full" disabled={change.isPending}
                 onClick={() => change.mutate({ path: `/waiter/tasks/${task.kind}/${task.id}/done` })}>
                 {call ? "Done" : "Served"}

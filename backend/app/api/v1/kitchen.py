@@ -4,10 +4,11 @@ from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import Kitchen
 from app.integrations import hub
+from app.schemas.billing import BillOut, PayWith
 from app.schemas.loyalty import GiftDue
 from app.schemas.ordering import OrderOut, StatusChange, TableOut
 from app.schemas.service import RequestOut
-from app.services import dispatch, loyalty, management, ordering, service_requests
+from app.services import billing, dispatch, loyalty, management, ordering, service_requests
 
 router = APIRouter()
 
@@ -62,3 +63,15 @@ def gifts(staff: Kitchen):
 def gift_given(claim_id: UUID, staff: Kitchen, later: BackgroundTasks):
     session_id = loyalty.gift_given(staff.restaurant_id, claim_id)
     later.add_task(hub.publish, staff.restaurant_id, "request.done", session_id)
+
+
+@router.get("/floor/bills", response_model=list[BillOut])
+def bills(staff: Kitchen):
+    return billing.unpaid(staff.restaurant_id)
+
+
+@router.post("/floor/bills/{bill_id}/paid", status_code=204)
+def bill_paid(bill_id: UUID, body: PayWith, staff: Kitchen, later: BackgroundTasks):
+    session_id = billing.paid(staff.restaurant_id, bill_id, body.method)
+    dispatch.run(staff.restaurant_id)
+    later.add_task(hub.publish, staff.restaurant_id, "table.closed", session_id)

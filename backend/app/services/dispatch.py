@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.db import tenant_session
 from app.core.errors import Conflict, NotFound
 from app.models import DiningTable, Order, Restaurant, ServiceRequest, Staff, TableSession
+from app.repositories import billing as bill_repo
 from app.repositories import ordering as order_repo
 from app.schemas.floor import Board, MyWork, ServiceSettings, Task, TaskKind, WaiterLoad
 
@@ -44,13 +45,20 @@ def _open_work(db: Session) -> list[tuple[Order | ServiceRequest, str]]:
     return sorted(rows, key=lambda row: row[0].created_at)
 
 
-def _task(row: Order | ServiceRequest, table: str) -> Task:
+def _task(db: Session, row: Order | ServiceRequest, table: str) -> Task:
     is_order = isinstance(row, Order)
+    bill = None
+    if not is_order and row.kind == "bill":
+        bill = bill_repo.live_bill(db, row.session_id)
     title = (
         ", ".join(f"{i.qty} × {i.name_snapshot}" for i in row.items)
         if is_order
         else CALLS[row.kind]
     )
+    if bill:
+        title = f"Collect \u20b9{bill.total_paise / 100:.2f}"
+        if bill.method:
+            title += f" by {bill.method.upper() if bill.method == 'upi' else bill.method}"
     return Task(
         kind="order" if is_order else "request",
         id=row.id,
@@ -59,6 +67,8 @@ def _task(row: Order | ServiceRequest, table: str) -> Task:
         status=row.status,
         created_at=row.created_at,
         waiter_id=row.waiter_id,
+        bill_id=bill.id if bill else None,
+        method=bill.method if bill else None,
     )
 
 
@@ -73,19 +83,25 @@ def run(restaurant_id: UUID) -> None:
                 row.waiter_id = None
         load = Counter(row.waiter_id for row in work if row.waiter_id)
         for row in work:
-            if row.waiter_id:
-                continue
-            room = [w for w in on_duty if load[w] < limit]
-            if not room:
-                break
-            least = min(load[w] for w in room)
-            row.waiter_id = secrets.choice([w for w in room if load[w] == least])
-            load[row.waiter_id] += 1
+            sitting = db.get_one(TableSession, row.session_id)
+            if not row.waiter_id and sitting.waiter_id in on_duty:
+                # The table keeps its waiter, even past the usual limit.
+                row.waiter_id = sitting.waiter_id
+                load[row.waiter_id] += 1
+            if not row.waiter_id:
+                room = [w for w in on_duty if load[w] < limit]
+                if not room:
+                    continue
+                least = min(load[w] for w in room)
+                row.waiter_id = secrets.choice([w for w in room if load[w] == least])
+                load[row.waiter_id] += 1
+            if sitting.waiter_id not in on_duty:
+                sitting.waiter_id = row.waiter_id
 
 
 def board(restaurant_id: UUID) -> Board:
     with tenant_session(restaurant_id) as db:
-        tasks = [_task(row, table) for row, table in _open_work(db)]
+        tasks = [_task(db, row, table) for row, table in _open_work(db)]
         load = Counter(t.waiter_id for t in tasks if t.waiter_id)
         return Board(
             orders_per_waiter=db.get_one(Restaurant, restaurant_id).orders_per_waiter,
@@ -111,7 +127,11 @@ def assign(restaurant_id: UUID, kind: TaskKind, task_id: UUID, waiter_id: UUID |
             waiter = db.get(Staff, waiter_id)
             if not waiter or waiter.role != "waiter" or waiter.availability == "off":
                 raise Conflict("That waiter is not on duty")
-        _row(db, kind, task_id).waiter_id = waiter_id
+        row = _row(db, kind, task_id)
+        row.waiter_id = waiter_id
+        if waiter_id:
+            # The table's next orders follow the owner's choice.
+            db.get_one(TableSession, row.session_id).waiter_id = waiter_id
 
 
 def my_work(restaurant_id: UUID, waiter_id: UUID) -> MyWork:
@@ -119,7 +139,7 @@ def my_work(restaurant_id: UUID, waiter_id: UUID) -> MyWork:
         return MyWork(
             on_duty=db.get_one(Staff, waiter_id).availability != "off",
             tasks=[
-                _task(row, table) for row, table in _open_work(db) if row.waiter_id == waiter_id
+                _task(db, row, table) for row, table in _open_work(db) if row.waiter_id == waiter_id
             ],
         )
 

@@ -13,12 +13,15 @@ export function ServiceBell({ token, children }: { token: string; children?: Rea
   const mine = useQuery({
     queryKey: ["requests", token],
     queryFn: () => call<ServiceRequest[]>("/guest/requests", { token }),
-    refetchInterval: 10_000,
+    refetchInterval: 5_000,
   });
   const ring = useMutation({
     mutationFn: (kind: RequestKind) =>
       call<ServiceRequest>("/requests", { method: "POST", token, body: { kind } }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ["requests", token] }),
+    onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: ["bill", token] });
+      return queries.invalidateQueries({ queryKey: ["requests", token] });
+    },
   });
   const waiting = new Set(mine.data?.map((r) => r.kind));
 

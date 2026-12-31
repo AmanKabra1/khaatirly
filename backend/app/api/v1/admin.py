@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import Owner
 from app.integrations import hub
+from app.schemas.billing import BillingSettings, BillOut, ManualBill
 from app.schemas.loyalty import OfferIn, OfferOut
 from app.schemas.menu import CategoryIn, CategoryOut, ItemIn, ItemOut, Menu
 from app.schemas.menu_import import (
@@ -15,7 +16,7 @@ from app.schemas.menu_import import (
 )
 from app.schemas.ordering import StaffIn, StaffOut, TableIn, TableOut
 from app.schemas.service import Wifi
-from app.services import dispatch, loyalty, management, menu_import, service_requests
+from app.services import billing, dispatch, loyalty, management, menu_import, service_requests
 
 router = APIRouter(prefix="/admin")
 
@@ -128,3 +129,18 @@ def change_offer(offer_id: UUID, body: OfferIn, owner: Owner):
 @router.delete("/offers/{offer_id}", status_code=204)
 def remove_offer(offer_id: UUID, owner: Owner):
     loyalty.delete_offer(owner.restaurant_id, offer_id)
+
+
+@router.get("/billing", response_model=BillingSettings)
+def billing_settings(owner: Owner):
+    return billing.settings(owner.restaurant_id)
+
+
+@router.put("/billing", response_model=BillingSettings)
+def save_billing(body: BillingSettings, owner: Owner):
+    return billing.save_settings(owner.restaurant_id, body)
+
+
+@router.post("/bills", response_model=BillOut, status_code=201)
+def make_bill(body: ManualBill, owner: Owner):
+    return billing.make(owner.restaurant_id, body.table_id, body.discount_percent)

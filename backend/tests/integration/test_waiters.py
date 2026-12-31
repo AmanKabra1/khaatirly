@@ -47,7 +47,9 @@ def test_work_goes_to_waiters_within_the_limit_and_owner_can_add_more(cafe):  # 
     _, _, guest = _seat_guest(cafe)
     dish = _first_item(guest)["id"]
     first = _order(guest, dish, uuid4().hex).json()
-    second = _order(guest, dish, uuid4().hex).json()
+    # A second table. The first table's own orders would stay with its waiter.
+    _, _, other = _seat_guest(cafe, 1)
+    second = _order(other, dish, uuid4().hex).json()
 
     assert [t["id"] for t in _work(waiter)] == [first["id"]]
     assert client.get("/v1/guest/orders", headers=guest).json()[0]["waiter"] == "Ravi"

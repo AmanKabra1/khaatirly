@@ -8,6 +8,7 @@ from app.core.db import tenant_session
 from app.core.errors import Conflict, NotFound, SignInFailed, TooManyTries
 from app.core.security import Principal, RateLimit
 from app.models import DiningTable, MenuItem, Order, OrderItem, Restaurant, TableSession
+from app.repositories import billing as bill_repo
 from app.repositories import menu as menu_repo
 from app.repositories import ordering as order_repo
 from app.repositories.lookup import restaurant_for
@@ -146,6 +147,8 @@ def place_order(restaurant_id: UUID, session_id: UUID, data: OrderIn) -> PlacedO
                 )
             db.add(order)
             db.flush()
+            # More food means the old bill is wrong. A new one is made when asked.
+            bill_repo.void_unpaid(db, session_id)
         table = db.get_one(DiningTable, db.get_one(TableSession, session_id).table_id)
         return PlacedOrder(
             **order_out(order, table.label).model_dump(),
@@ -177,4 +180,6 @@ def change_status(restaurant_id: UUID, order_id: UUID, new: str, reason: str) ->
         saved_reason = reason.strip() if new == "cancelled" else None
         if not order_repo.move_order(db, order_id, order.status, new, saved_reason):
             raise Conflict("Someone else just changed this order")
+        if new == "cancelled":
+            bill_repo.void_unpaid(db, order.session_id)
         return order.session_id

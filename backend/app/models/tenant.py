@@ -16,6 +16,8 @@ class Restaurant(Identified, Base):
     __table_args__ = (
         CheckConstraint("gst_type IN ('regular','composition','unregistered')", name="gst_type"),
         CheckConstraint("orders_per_waiter BETWEEN 1 AND 20", name="orders_per_waiter"),
+        CheckConstraint("gst_rate IN (5, 18)", name="gst_rate"),
+        CheckConstraint("discount_percent BETWEEN 0 AND 100", name="discount_percent"),
     )
 
     name: Mapped[str]
@@ -27,6 +29,10 @@ class Restaurant(Identified, Base):
     wifi_password: Mapped[str | None]
     self_start: Mapped[bool] = mapped_column(default=True)
     orders_per_waiter: Mapped[int] = mapped_column(default=3)
+    gst_rate: Mapped[int] = mapped_column(default=5)
+    discount_percent: Mapped[int] = mapped_column(default=0)
+    discount_min_paise: Mapped[int] = mapped_column(default=0)
+    games_on: Mapped[bool] = mapped_column(default=True)
     status: Mapped[str] = mapped_column(default="active")
 
 

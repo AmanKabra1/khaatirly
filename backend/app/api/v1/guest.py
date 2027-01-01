@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks
 from app.api.deps import Guest
 from app.core.errors import Conflict
 from app.integrations import hub
-from app.schemas.billing import BillOut, PayWith
+from app.schemas.billing import AskBill, BillOut, PayWith
 from app.schemas.game import GameState, Guess, Join
 from app.schemas.loyalty import Phone, Welcome
 from app.schemas.menu import Menu
@@ -20,6 +20,11 @@ router = APIRouter()
 @router.post("/guest/sessions", response_model=GuestSession)
 def join(body: JoinTable):
     return ordering.join_table(body.qr_token, body.pin)
+
+
+@router.get("/guest/preview/{qr_token}", response_model=Menu)
+def preview(qr_token: str):
+    return management.menu(ordering.menu_restaurant(qr_token))
 
 
 @router.get("/guest/menu", response_model=Menu)
@@ -85,8 +90,8 @@ def bill(guest: Guest):
 
 
 @router.post("/guest/bill", response_model=BillOut)
-def ask_bill(guest: Guest, later: BackgroundTasks):
-    result = billing.ask(guest.restaurant_id, guest.subject)
+def ask_bill(guest: Guest, later: BackgroundTasks, body: AskBill | None = None):
+    result = billing.ask(guest.restaurant_id, guest.subject, (body or AskBill()).name)
     later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
     return result
 

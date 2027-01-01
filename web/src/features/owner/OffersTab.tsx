@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffCall } from "../../shared/api/client";
+import { formatPaise, toPaise } from "../../shared/money";
 import type { Offer } from "../../shared/api/types";
 import { Button, Card, ErrorText, Field } from "../../shared/ui";
 
@@ -16,8 +17,14 @@ export function OffersTab() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+    const { min_order, ...rest } = data;
+    const body = {
+      ...rest,
+      from_visit: Number(data.from_visit),
+      min_order_paise: toPaise(String(min_order) || "0") ?? 0,
+    };
     change.mutate(
-      { path: "/admin/offers", method: "POST", body: { ...data, from_visit: Number(data.from_visit) } },
+      { path: "/admin/offers", method: "POST", body },
       { onSuccess: () => form.reset() },
     );
   };
@@ -37,6 +44,8 @@ export function OffersTab() {
             </select>
           </label>
           <Field label="From which visit (1 = every guest)" name="from_visit" type="number" min={1} max={100} defaultValue={1} required />
+          <Field label="Gift only for table orders of at least (₹)" name="min_order" inputMode="decimal" placeholder="300" />
+          <p className="text-xs">A visit counts once a day, after the bill is paid. One gift per table each visit.</p>
           <Button disabled={change.isPending}>Add</Button>
         </form>
       </Card>
@@ -49,6 +58,7 @@ export function OffersTab() {
               <strong className="block">{offer.kind === "gift" ? "🎁" : "✨"} {offer.title}</strong>
               <span className="text-sm">
                 {offer.from_visit === 1 ? "Every guest" : `From visit ${offer.from_visit}`}
+                {offer.kind === "gift" && offer.min_order_paise > 0 && ` · orders from ${formatPaise(offer.min_order_paise)}`}
                 {offer.details && ` · ${offer.details}`}
               </span>
             </span>

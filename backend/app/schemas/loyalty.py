@@ -10,6 +10,7 @@ class OfferIn(BaseModel):
     kind: Literal["offer", "gift"] = "offer"
     from_visit: int = Field(default=1, ge=1, le=100)
     active: bool = True
+    min_order_paise: int = Field(default=0, ge=0, le=10_000_000)
 
 
 class OfferOut(OfferIn):
@@ -28,6 +29,8 @@ class GuestOffer(BaseModel):
     from_visit: int
     visits_left: int
     gift: Literal["waiting", "given"] | None = None
+    min_order_paise: int = 0
+    blocked: Literal["order_first", "table_taken", "min_order"] | None = None
 
 
 class LastDish(BaseModel):

@@ -23,3 +23,25 @@ class Tokens(BaseModel):
     name: str
     restaurant_name: str
     restaurant_code: str
+
+
+class Profile(BaseModel):
+    name: str
+    role: str
+    login: str
+    phone: str
+    restaurant_name: str
+    restaurant_code: str
+
+
+class ProfileChange(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    # Left out means unchanged; empty removes it.
+    phone: str | None = Field(default=None, pattern=r"^(\+?[0-9][0-9 ]{5,14})?$")
+    # Only the owner may rename the restaurant.
+    restaurant_name: str | None = Field(default=None, min_length=1, max_length=80)
+
+
+class SecretChange(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(min_length=6, max_length=200)

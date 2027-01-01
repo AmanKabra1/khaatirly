@@ -11,6 +11,7 @@ import { CartSheet } from "./CartSheet";
 import { OrderTracker } from "./OrderTracker";
 import { ServiceBell } from "./ServiceBell";
 import { WhileYouWait } from "./WhileYouWait";
+import { visitorKey } from "./visitor";
 import { Welcome } from "./Welcome";
 
 const FILTERS: [string, Diet[]][] = [
@@ -66,13 +67,15 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
       call<Order & { wait_minutes: number }>("/orders", {
         method: "POST",
         token,
-        body: { idempotency_key: orderKey, lines: cart },
+        body: { idempotency_key: orderKey, lines: cart, visitor: visitorKey() },
       }),
     onSuccess: (order) => {
       setCart([]);
       setCartOpen(false);
       setOrderKey(newKey());
       setWait(order.wait_minutes);
+      // This phone has now ordered, which can open a gift.
+      void queries.invalidateQueries({ queryKey: ["welcome", token] });
       // The status is at the top of the page.
       window.scrollTo({ top: 0, behavior: "smooth" });
       void queries.invalidateQueries({ queryKey: ["orders", token] });
@@ -80,7 +83,7 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
     },
   });
 
-  if (paid) return <PaidScreen bill={bill.data!} onDone={onEnded} />;
+  if (paid && ended) return <PaidScreen bill={bill.data!} onDone={onEnded} />;
   if (!menu.data) {
     return (
       <div className="grid justify-items-start gap-3 p-6">
@@ -104,7 +107,7 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
         </p>
       </header>
 
-      <Welcome token={token} items={items} ordered={!!orders.data?.some((o) => o.status !== "cancelled")}
+      <Welcome token={token} items={items}
         onAgain={(lines) => update(lines.reduce(addLine, cart))} />
 
       {!!orders.data?.length && <OrderTracker orders={orders.data} wait={wait} />}

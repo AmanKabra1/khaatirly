@@ -6,7 +6,8 @@ from app.api.deps import Kitchen, Owner, Waiter
 from app.integrations import hub
 from app.schemas.billing import PayWith
 from app.schemas.floor import Assign, Board, Duty, MyWork, ServiceSettings, TaskKind
-from app.services import billing, dispatch
+from app.schemas.loyalty import GiftDue
+from app.services import billing, dispatch, loyalty
 
 router = APIRouter()
 
@@ -55,8 +56,19 @@ def done(kind: TaskKind, task_id: UUID, waiter: Waiter, later: BackgroundTasks):
     later.add_task(hub.publish, waiter.restaurant_id, event, session_id)
 
 
+@router.get("/waiter/gifts", response_model=list[GiftDue])
+def gifts(waiter: Waiter):
+    return loyalty.gifts_due(waiter.restaurant_id)
+
+
+@router.post("/waiter/gifts/{claim_id}/given", status_code=204)
+def gift_given(claim_id: UUID, waiter: Waiter, later: BackgroundTasks):
+    session_id = loyalty.gift_given(waiter.restaurant_id, claim_id)
+    later.add_task(hub.publish, waiter.restaurant_id, "request.done", session_id)
+
+
 @router.post("/waiter/bills/{bill_id}/paid", status_code=204)
 def collected(bill_id: UUID, body: PayWith, waiter: Waiter, later: BackgroundTasks):
-    session_id = billing.paid(waiter.restaurant_id, bill_id, body.method)
+    session_id = billing.paid(waiter.restaurant_id, bill_id, body.method, waiter.subject)
     dispatch.run(waiter.restaurant_id)
     later.add_task(hub.publish, waiter.restaurant_id, "table.closed", session_id)

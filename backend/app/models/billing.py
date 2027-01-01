@@ -17,10 +17,10 @@ class Bill(Identified, Base):
         CheckConstraint("status IN ('unpaid','paid','void')", name="status"),
         CheckConstraint("method IN ('upi','cash','card')", name="method"),
         Index(
-            "uq_bill_one_live",
+            "uq_bill_one_unpaid",
             "session_id",
             unique=True,
-            postgresql_where=text("status <> 'void'"),
+            postgresql_where=text("status = 'unpaid'"),
         ),
     )
 
@@ -32,4 +32,6 @@ class Bill(Identified, Base):
     method: Mapped[str | None]
     details: Mapped[dict] = mapped_column(JSONB)
     total_paise: Mapped[int]
+    started_by: Mapped[str] = mapped_column(default="Guest", server_default="Guest")
+    received_by: Mapped[str | None]
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

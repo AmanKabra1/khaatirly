@@ -2,6 +2,7 @@ import secrets
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Identified
@@ -32,6 +33,10 @@ class Restaurant(Identified, Base):
     gst_rate: Mapped[int] = mapped_column(default=5)
     discount_percent: Mapped[int] = mapped_column(default=0)
     discount_min_paise: Mapped[int] = mapped_column(default=0)
+    # [{"name": "Packing", "percent": 2.0}], added to the bill after the discount.
+    # Whose festivals and holidays the calendar shows.
+    country: Mapped[str] = mapped_column(default="india", server_default="india")
+    extra_taxes: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     games_on: Mapped[bool] = mapped_column(default=True)
     status: Mapped[str] = mapped_column(default="active")
 
@@ -51,6 +56,11 @@ class Staff(Identified, Base):
     role: Mapped[str]
     name: Mapped[str]
     login: Mapped[str]
+    phone: Mapped[str] = mapped_column(default="", server_default="")
+    # What this person changed in their own profile, newest last, for the owner to see.
+    changes: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
     secret_hash: Mapped[str]
     availability: Mapped[str] = mapped_column(default="off")
 
@@ -61,6 +71,8 @@ class DiningTable(Identified, Base):
 
     restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
     label: Mapped[str]
+    # Floor, rooftop, garden and so on. Empty when the place has only one.
+    area: Mapped[str] = mapped_column(default="", server_default="")
     qr_token: Mapped[str] = mapped_column(unique=True)
     # Printed on the table card. Used when guests may start on their own.
     pin: Mapped[str] = mapped_column(default=new_pin)

@@ -28,6 +28,8 @@ class LineIn(BaseModel):
 class OrderIn(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=64)
     lines: list[LineIn] = Field(min_length=1, max_length=40)
+    # The random key kept on the phone. Saved only now that something is ordered.
+    visitor: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class LineOut(BaseModel):
@@ -60,11 +62,17 @@ class StatusChange(BaseModel):
 
 class TableIn(BaseModel):
     label: str = Field(min_length=1, max_length=20)
+    area: str = Field(default="", max_length=30)
+
+
+class TableArea(BaseModel):
+    area: str = Field(default="", max_length=30)
 
 
 class TableOut(BaseModel):
     id: UUID
     label: str
+    area: str = ""
     qr_token: str
     pin: str | None
     card_pin: str | None = None
@@ -77,8 +85,17 @@ class StaffIn(BaseModel):
     role: Literal["kitchen", "waiter"] = "kitchen"
 
 
+class ProfileEdit(BaseModel):
+    field: str
+    old: str
+    new: str
+    at: datetime
+
+
 class StaffOut(BaseModel):
     id: UUID
     name: str
     login: str
     role: str
+    phone: str = ""
+    changes: list[ProfileEdit] = []

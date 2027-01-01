@@ -15,7 +15,7 @@ export function BillLines({ bill }: { bill: Bill }) {
     <section aria-label={`${bill.document} ${bill.number}`}>
       <h2 className="font-bold">{bill.restaurant_name}</h2>
       <p className="text-xs">
-        {bill.document} {bill.number} · Table {bill.table} · {new Date(bill.created_at).toLocaleDateString("en-IN")}
+        {bill.document} {bill.number} · Table {bill.table}{bill.payer && ` · ${bill.payer}`} · {new Date(bill.created_at).toLocaleDateString("en-IN")}
         {bill.gstin && ` · GSTIN ${bill.gstin}`}
       </p>
       <div className="mt-2">
@@ -32,6 +32,9 @@ export function BillLines({ bill }: { bill: Bill }) {
             <Row label={`SGST ${bill.gst_rate / 2}%`} value={formatPaise(bill.sgst_paise)} />
           </>
         )}
+        {bill.extra_taxes?.map((tax) => (
+          <Row key={tax.name} label={`${tax.name} ${tax.percent}%`} value={formatPaise(tax.amount_paise)} />
+        ))}
         <Row label="Total" value={formatPaise(bill.total_paise)} strong />
       </div>
     </section>

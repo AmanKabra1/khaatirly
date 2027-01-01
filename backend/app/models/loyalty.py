@@ -15,6 +15,8 @@ class Offer(Identified, Base):
     kind: Mapped[str]
     from_visit: Mapped[int] = mapped_column(default=1)
     active: Mapped[bool] = mapped_column(default=True)
+    # For gifts: the table's order must reach this much.
+    min_order_paise: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class Visitor(Identified, Base):
@@ -23,17 +25,6 @@ class Visitor(Identified, Base):
 
     restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
     digest: Mapped[str]
-
-
-class Visit(Identified, Base):
-    __tablename__ = "visit"
-    __table_args__ = (UniqueConstraint("visitor_id", "session_id", name="uq_visit_visitor_id"),)
-
-    restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
-    visitor_id: Mapped[UUID] = mapped_column(
-        ForeignKey("visitor.id", ondelete="CASCADE"), index=True
-    )
-    session_id: Mapped[UUID] = mapped_column(ForeignKey("table_session.id"), index=True)
 
 
 class GiftClaim(Identified, Base):

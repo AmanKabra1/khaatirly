@@ -3,29 +3,21 @@ import { Gift, Lock, Sparkles } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { GuestOffer, Item, Welcome as Info } from "../../shared/api/types";
+import { formatPaise } from "../../shared/money";
 import { InstallCard } from "../../shared/pwa/InstallCard";
 import { Button, ErrorText } from "../../shared/ui";
-import { newKey, type CartLine } from "./cart";
+import type { CartLine } from "./cart";
+import { VISITOR_KEY, visitorKey } from "./visitor";
 import { useDialog } from "../../shared/ui/useDialog";
-
-const KEY = "khaatirly.visitor";
-
-/** A random key kept on this phone. No name or number is asked for. */
-function visitorKey() {
-  let key = localStorage.getItem(KEY);
-  if (!key) localStorage.setItem(KEY, (key = newKey()));
-  return key;
-}
 
 interface Props {
   token: string;
   items: Item[];
-  ordered: boolean;
   onAgain: (lines: CartLine[]) => void;
 }
 
 /** Shown first when the menu opens: the owner's offers and gifts, and last time's dishes. */
-export function Welcome({ token, items, ordered, onAgain }: Props) {
+export function Welcome({ token, items, onAgain }: Props) {
   const queries = useQueryClient();
   const [open, setOpen] = useState(true);
   const [forgotten, setForgotten] = useState(false);
@@ -44,7 +36,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
   const forget = useMutation({
     mutationFn: () => call("/guest/forget", { method: "POST", token, body: { visitor: visitorKey() } }),
     onSuccess: () => {
-      localStorage.removeItem(KEY);
+      localStorage.removeItem(VISITOR_KEY);
       setForgotten(true);
       setOpen(false);
     },
@@ -54,7 +46,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
   const { visit, last_order, offers } = info.data;
   if (visit === 1 && !offers.length) return null;
   const again = last_order.filter((d) => items.some((i) => i.id === d.item_id && !i.sold_out));
-  const ready = offers.filter((o) => !o.visits_left && o.gift !== "given").length;
+  const ready = offers.filter((o) => !o.visits_left && o.gift !== "given" && !o.blocked).length;
 
   return (
     <>
@@ -75,7 +67,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
             {visit > 1 && <p className="text-sm">This is visit number {visit}. Good to see you again.</p>}
 
             {offers.map((offer) => (
-              <OfferCard key={offer.id} offer={offer} ordered={ordered} busy={claim.isPending}
+              <OfferCard key={offer.id} offer={offer} busy={claim.isPending}
                 onClaim={() => claim.mutate(offer.id)} />
             ))}
             <ErrorText error={claim.error ?? forget.error} />
@@ -106,8 +98,8 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
   );
 }
 
-function OfferCard({ offer, ordered, busy, onClaim }:
-  { offer: GuestOffer; ordered: boolean; busy: boolean; onClaim: () => void }) {
+function OfferCard({ offer, busy, onClaim }:
+  { offer: GuestOffer; busy: boolean; onClaim: () => void }) {
   const locked = offer.visits_left > 0;
   const Icon = locked ? Lock : offer.kind === "gift" ? Gift : Sparkles;
   return (
@@ -125,8 +117,13 @@ function OfferCard({ offer, ordered, busy, onClaim }:
       ) : offer.gift === "waiting" ? (
         <p className="text-sm font-semibold text-green-800">The staff will bring it to your table</p>
       ) : offer.kind === "gift" ? (
-        ordered ? <Button className="mt-2 w-full" disabled={busy} onClick={onClaim}>Get my gift</Button>
-          : <p className="text-sm font-semibold text-orange-900">Order first, then tap here again for your gift</p>
+        offer.blocked ? (
+          <p className="text-sm font-semibold text-orange-900">
+            {offer.blocked === "order_first" && "Order from this phone first, then tap here again for your gift"}
+            {offer.blocked === "table_taken" && "This table already has a gift for this visit"}
+            {offer.blocked === "min_order" && `For table orders of ${formatPaise(offer.min_order_paise)} or more`}
+          </p>
+        ) : <Button className="mt-2 w-full" disabled={busy} onClick={onClaim}>Get my gift</Button>
       ) : (
         <p className="text-sm text-orange-900">Tell the staff when you pay</p>
       )}

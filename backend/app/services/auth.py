@@ -5,12 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.db import tenant_session
-from app.core.errors import SignInFailed
+from app.core.errors import Conflict, SignInFailed
 from app.core.security import Principal, RateLimit
 from app.models import RefreshToken, Restaurant, Staff
 from app.repositories import staff as staff_repo
 from app.repositories.lookup import restaurant_for
-from app.schemas.auth import Tokens
+from app.schemas.auth import Profile, ProfileChange, Tokens
 
 REFRESH_LIFE = timedelta(days=14)
 attempts = RateLimit(tries=8, seconds=60)
@@ -79,4 +79,67 @@ def refresh(token: str) -> Tokens:
         member = staff_repo.by_id(db, staff_id) if staff_id else None
         if not member:
             raise failed
+        return _tokens(db, member)
+
+
+def _profile(db: Session, member: Staff) -> Profile:
+    restaurant = db.get_one(Restaurant, member.restaurant_id)
+    return Profile(
+        name=member.name,
+        role=member.role,
+        login=member.login,
+        phone=member.phone,
+        restaurant_name=restaurant.name,
+        restaurant_code=restaurant.slug,
+    )
+
+
+def profile(who: Principal) -> Profile:
+    with tenant_session(who.restaurant_id) as db:
+        return _profile(db, db.get_one(Staff, who.subject))
+
+
+CHANGES_KEPT = 10
+
+
+def _note_changes(member: Staff, before: dict[str, str]) -> None:
+    """Remembers what a staff member changed, so the owner who made the profile can see it."""
+    now = datetime.now(UTC).isoformat()
+    made = [
+        {"field": field, "old": old, "new": getattr(member, field), "at": now}
+        for field, old in before.items()
+        if getattr(member, field) != old
+    ]
+    if made:
+        member.changes = [*member.changes, *made][-CHANGES_KEPT:]
+
+
+def change_profile(who: Principal, data: ProfileChange) -> Profile:
+    with tenant_session(who.restaurant_id) as db:
+        member = db.get_one(Staff, who.subject)
+        before = {"name": member.name, "phone": member.phone}
+        member.name = data.name.strip() or member.name
+        if data.phone is not None:
+            member.phone = data.phone.strip()
+        if who.role != "owner":
+            _note_changes(member, before)
+        if who.role == "owner" and data.restaurant_name:
+            db.get_one(Restaurant, who.restaurant_id).name = data.restaurant_name.strip()
+        db.flush()
+        return _profile(db, member)
+
+
+def change_secret(who: Principal, current: str, new: str) -> Tokens:
+    """A new password or PIN signs out every other device."""
+    attempts.check(f"secret:{who.subject}")
+    if who.role == "owner" and len(new) < 10:
+        raise Conflict("Use a password of 10 characters or more")
+    if who.role != "owner" and not (len(new) == 6 and new.isdigit()):
+        raise Conflict("The PIN is 6 digits")
+    with tenant_session(who.restaurant_id) as db:
+        member = db.get_one(Staff, who.subject)
+        if not security.verify_secret(current, member.secret_hash):
+            raise Conflict("The current password or PIN is wrong")
+        member.secret_hash = security.hash_secret(new)
+        staff_repo.forget_refresh_tokens(db, member.id)
         return _tokens(db, member)

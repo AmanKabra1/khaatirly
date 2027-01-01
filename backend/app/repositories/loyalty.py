@@ -1,11 +1,19 @@
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import DiningTable, GiftClaim, Offer, Order, TableSession, Visit, Visitor
-
-_ordered = exists().where(Order.session_id == Visit.session_id, Order.status != "cancelled")
+from app.models import (
+    Bill,
+    DiningTable,
+    GiftClaim,
+    Offer,
+    Order,
+    OrderItem,
+    TableSession,
+    Visitor,
+)
 
 
 def offers(db: Session, only_active: bool = False) -> list[Offer]:
@@ -19,23 +27,42 @@ def visitor_by_digest(db: Session, digest: str) -> Visitor | None:
     return db.scalar(select(Visitor).where(Visitor.digest == digest))
 
 
-def has_visit(db: Session, visitor_id: UUID, session_id: UUID) -> bool:
-    query = select(Visit.id).where(Visit.visitor_id == visitor_id, Visit.session_id == session_id)
-    return db.scalar(query) is not None
-
-
-def past_sessions(db: Session, visitor_id: UUID, current: UUID) -> list[UUID]:
-    """Earlier sittings where something was ordered, newest first."""
+def paid_visits(db: Session, visitor_id: UUID, current: UUID) -> list[tuple[UUID, datetime]]:
+    """Earlier sittings where this phone ordered and the bill was paid, newest first."""
     query = (
-        select(Visit.session_id)
-        .where(Visit.visitor_id == visitor_id, Visit.session_id != current, _ordered)
-        .order_by(Visit.created_at.desc())
+        select(Order.session_id, func.max(Bill.paid_at))
+        .join(Bill, (Bill.session_id == Order.session_id) & (Bill.status == "paid"))
+        .where(
+            Order.visitor_id == visitor_id,
+            Order.status != "cancelled",
+            Order.session_id != current,
+        )
+        .group_by(Order.session_id)
+        .order_by(func.max(Bill.paid_at).desc())
     )
-    return list(db.scalars(query))
+    return [(row[0], row[1]) for row in db.execute(query)]
 
 
-def has_ordered(db: Session, session_id: UUID) -> bool:
-    query = select(Order.id).where(Order.session_id == session_id, Order.status != "cancelled")
+def has_ordered(db: Session, visitor_id: UUID, session_id: UUID) -> bool:
+    query = select(Order.id).where(
+        Order.session_id == session_id,
+        Order.visitor_id == visitor_id,
+        Order.status != "cancelled",
+    )
+    return db.scalar(query.limit(1)) is not None
+
+
+def table_order_paise(db: Session, session_id: UUID) -> int:
+    query = (
+        select(func.coalesce(func.sum(OrderItem.price_snapshot * OrderItem.qty), 0))
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(Order.session_id == session_id, Order.status != "cancelled")
+    )
+    return db.scalar(query)
+
+
+def table_has_gift(db: Session, session_id: UUID) -> bool:
+    query = select(GiftClaim.id).where(GiftClaim.session_id == session_id)
     return db.scalar(query.limit(1)) is not None
 
 

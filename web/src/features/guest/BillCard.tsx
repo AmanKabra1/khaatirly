@@ -18,22 +18,28 @@ interface Props { token: string; bill: Bill | null; served: boolean }
 
 export function BillCard({ token, bill, served }: Props) {
   const queries = useQueryClient();
+  const [name, setName] = useState("");
   const send = useMutation({
-    mutationFn: (method?: PayMethod) =>
+    mutationFn: (method: PayMethod | null) =>
       method
         ? call<Bill>("/guest/bill/pay", { method: "POST", token, body: { method } })
-        : call<Bill>("/guest/bill", { method: "POST", token }),
+        : call<Bill>("/guest/bill", { method: "POST", token, body: { name } }),
     onSuccess: (data) => queries.setQueryData(["bill", token], data),
   });
 
   if (!bill) {
     return (
       <Card className="mt-4">
-        <p className="font-semibold">{served ? "Finished your meal?" : "Ready to pay?"}</p>
-        <Button quiet={!served} disabled={send.isPending} onClick={() => send.mutate(undefined)}
-          className="mt-2 flex w-full items-center justify-center gap-2">
-          <ReceiptText aria-hidden className="size-4" />Get the bill
-        </Button>
+        <p className="flex items-center gap-2 font-semibold">
+          <ReceiptText aria-hidden className="size-4" />
+          {served ? "Finished your meal? Get the bill" : "Ready to pay? Get the bill"}
+        </p>
+        <p className="text-sm">One bill for the whole table.</p>
+        <input aria-label="Your name (optional)" placeholder="Your name (optional)"
+          value={name} maxLength={40} onChange={(e) => setName(e.target.value)}
+          className="mt-2 min-h-11 w-full rounded-lg border border-orange-900/30 bg-white px-3" />
+        <Button quiet={!served} className="mt-2 w-full" disabled={send.isPending}
+          onClick={() => send.mutate(null)}>Get the bill</Button>
         <ErrorText error={send.error} />
       </Card>
     );
@@ -88,6 +94,20 @@ export function PaidScreen({ bill, onDone }: { bill: Bill; onDone: () => void })
       <h1 className="awning -mx-4 -mt-4 mb-6 px-5 py-6 text-center text-3xl font-semibold">Thank you!</h1>
       <p role="status" className="text-center">Your payment is received. Come again soon.</p>
       <Card className="mt-4"><BillLines bill={bill} /></Card>
+      {/* Splitting happens in BaantBahi, a separate app, after the bill is settled. */}
+      <Card className="mt-4 print:hidden">
+        <p className="font-semibold">Came with friends?</p>
+        <p className="text-sm">
+          Split the {formatPaise(bill.total_paise)} in BaantBahi. The amount is filled in for you after you sign in.
+        </p>
+        <a href={`https://baantbahi.amankabra-it24.workers.dev/split?${new URLSearchParams({
+            amount: (bill.total_paise / 100).toFixed(2),
+            title: `Bill at ${bill.restaurant_name}`,
+          })}`} target="_blank" rel="noopener noreferrer"
+          className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-orange-900/30 bg-white font-semibold">
+          Split with friends
+        </a>
+      </Card>
       <div className="mt-4 grid gap-2 print:hidden">
         <Button onClick={() => window.print()}>Print or save the bill</Button>
         <Button quiet onClick={onDone}>Close</Button>

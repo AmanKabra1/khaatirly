@@ -25,8 +25,16 @@ export interface Order {
   waiter: string | null;
   lines: { name: string; qty: number; options: string[]; note: string; unit_price_paise: number }[];
 }
-export interface Table { id: string; label: string; qr_token: string; pin: string | null; card_pin: string | null }
-export interface Staff { id: string; name: string; login: string; role: string }
+export interface Table { id: string; label: string; area: string; qr_token: string; pin: string | null; card_pin: string | null }
+export interface ProfileEdit { field: string; old: string; new: string; at: string }
+export interface Staff {
+  id: string;
+  name: string;
+  login: string;
+  role: string;
+  phone: string;
+  changes: ProfileEdit[];
+}
 export interface Tokens {
   access_token: string;
   refresh_token: string;
@@ -46,10 +54,12 @@ export interface Offer {
   kind: "offer" | "gift";
   from_visit: number;
   active: boolean;
+  min_order_paise: number;
 }
 export interface GuestOffer extends Omit<Offer, "active"> {
   visits_left: number;
   gift: "waiting" | "given" | null;
+  blocked: "order_first" | "table_taken" | "min_order" | null;
 }
 export interface LastDish { item_id: string; name: string; qty: number }
 export interface Welcome { visit: number; last_order: LastDish[]; offers: GuestOffer[] }
@@ -88,7 +98,51 @@ export interface Bill {
   cgst_paise: number;
   sgst_paise: number;
   total_paise: number;
+  extra_taxes?: (ExtraTax & { amount_paise: number })[];
   upi_link: string | null;
+  payer: string | null;
+}
+export interface DiaryEvent {
+  id: string;
+  day: string;
+  title: string;
+  kind: "booking" | "festival" | "event" | "holiday";
+  full_day: boolean;
+  guests: number | null;
+  staff_note: string;
+  food_note: string;
+}
+export interface Expense {
+  id: string;
+  day: string;
+  title: string;
+  kind: "market" | "staff" | "rent" | "gas" | "other";
+  amount_paise: number;
+}
+export interface BillRecord {
+  id: string;
+  number: string;
+  table: string;
+  status: "unpaid" | "paid";
+  method: PayMethod | null;
+  total_paise: number;
+  payer: string | null;
+  started_by: string;
+  started_at: string;
+  received_by: string | null;
+  paid_at: string | null;
+}
+export interface Month {
+  month: string;
+  today: string;
+  income_paise: number;
+  spend_paise: number;
+  days: { day: string; income_paise: number; spend_paise: number }[];
+  bills: BillRecord[];
+  expenses: Expense[];
+  events: DiaryEvent[];
+  country: string;
+  festivals: Festival[];
 }
 export interface BillingSettings {
   gst_type: "regular" | "composition" | "unregistered";
@@ -98,7 +152,9 @@ export interface BillingSettings {
   discount_percent: number;
   discount_min_paise: number;
   games_on: boolean;
+  extra_taxes: ExtraTax[];
 }
+export interface ExtraTax { name: string; percent: number }
 export interface GameState {
   joined: boolean;
   round_id: string | null;
@@ -110,3 +166,12 @@ export interface GameState {
   answer: string | null;
   scores: { nickname: string; points: number; you: boolean }[];
 }
+export interface Profile {
+  name: string;
+  role: "owner" | "kitchen" | "waiter";
+  login: string;
+  phone: string;
+  restaurant_name: string;
+  restaurant_code: string;
+}
+export interface Festival { day: string; name: string }

@@ -3,15 +3,15 @@ import { staffCall } from "../../shared/api/client";
 import type { GiftDue } from "../../shared/api/types";
 import { Button, ErrorText } from "../../shared/ui";
 
-export function Gifts() {
+export function Gifts({ base = "/floor" }: { base?: "/floor" | "/waiter" }) {
   const queries = useQueryClient();
   const due = useQuery({
     queryKey: ["gifts"],
-    queryFn: () => staffCall<GiftDue[]>("/floor/gifts"),
+    queryFn: () => staffCall<GiftDue[]>(`${base}/gifts`),
     refetchInterval: 10_000,
   });
   const given = useMutation({
-    mutationFn: (id: string) => staffCall(`/floor/gifts/${id}/given`, { method: "POST" }),
+    mutationFn: (id: string) => staffCall(`${base}/gifts/${id}/given`, { method: "POST" }),
     onSettled: () => queries.invalidateQueries({ queryKey: ["gifts"] }),
   });
   return (

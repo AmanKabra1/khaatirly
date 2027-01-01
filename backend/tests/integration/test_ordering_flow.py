@@ -19,13 +19,14 @@ TABLES = (
     "game_guess",
     "game_round",
     "game_player",
-    "bill",
-    "gift_claim",
-    "visit",
-    "visitor",
-    "offer",
+    "expense",
+    "diary_event",
     "order_item",
     "customer_order",
+    "bill",
+    "gift_claim",
+    "visitor",
+    "offer",
     "service_request",
     "table_session",
     "refresh_token",
@@ -85,8 +86,10 @@ def _seat_guest(cafe, index=0):
     return table, pin, _bearer(joined.json()["token"])
 
 
-def _order(guest, item, key=None, qty=2):
+def _order(guest, item, key=None, qty=2, visitor=None):
     body = {"idempotency_key": key or uuid4().hex, "lines": [{"item_id": item, "qty": qty}]}
+    if visitor:
+        body["visitor"] = visitor
     return client.post("/v1/orders", json=body, headers=guest)
 
 

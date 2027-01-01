@@ -49,7 +49,8 @@ def _task(db: Session, row: Order | ServiceRequest, table: str) -> Task:
     is_order = isinstance(row, Order)
     bill = None
     if not is_order and row.kind == "bill":
-        bill = bill_repo.live_bill(db, row.session_id)
+        waiting = bill_repo.unpaid_of_session(db, row.session_id)
+        bill = waiting[0] if waiting else None
     title = (
         ", ".join(f"{i.qty} × {i.name_snapshot}" for i in row.items)
         if is_order

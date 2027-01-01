@@ -32,4 +32,5 @@ def require(*roles: str):
 Owner = Annotated[Principal, Depends(require("owner"))]
 Kitchen = Annotated[Principal, Depends(require("owner", "kitchen"))]
 Waiter = Annotated[Principal, Depends(require("waiter"))]
+Member = Annotated[Principal, Depends(require("owner", "kitchen", "waiter"))]
 Guest = Annotated[Principal, Depends(require("guest"))]

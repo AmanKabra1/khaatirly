@@ -1,9 +1,11 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Query
 
 from app.api.deps import Owner
 from app.integrations import hub
+from app.models import DiaryEvent, Expense
 from app.schemas.billing import BillingSettings, BillOut, ManualBill
 from app.schemas.loyalty import OfferIn, OfferOut
 from app.schemas.menu import CategoryIn, CategoryOut, ItemIn, ItemOut, Menu
@@ -14,11 +16,21 @@ from app.schemas.menu_import import (
     ReaderStatus,
     ReadRequest,
 )
-from app.schemas.ordering import StaffIn, StaffOut, TableIn, TableOut
+from app.schemas.money import CalendarSettings, EventIn, EventOut, ExpenseIn, ExpenseOut, MonthOut
+from app.schemas.ordering import StaffIn, StaffOut, TableArea, TableIn, TableOut
 from app.schemas.service import Wifi
-from app.services import billing, dispatch, loyalty, management, menu_import, service_requests
+from app.services import (
+    billing,
+    dispatch,
+    loyalty,
+    management,
+    menu_import,
+    money,
+    service_requests,
+)
 
 router = APIRouter(prefix="/admin")
+MONTH = r"^20\d{2}-(0[1-9]|1[0-2])$"
 
 
 @router.get("/menu", response_model=Menu)
@@ -60,7 +72,12 @@ def delete_item(key: UUID, owner: Owner):
 
 @router.post("/tables", response_model=TableOut, status_code=201)
 def add_table(body: TableIn, owner: Owner):
-    return management.add_table(owner.restaurant_id, body.label)
+    return management.add_table(owner.restaurant_id, body.label, body.area)
+
+
+@router.put("/tables/{table_id}/area", status_code=204)
+def set_table_area(table_id: UUID, body: TableArea, owner: Owner):
+    management.set_table_area(owner.restaurant_id, table_id, body.area)
 
 
 @router.get("/staff", response_model=list[StaffOut])
@@ -141,6 +158,41 @@ def save_billing(body: BillingSettings, owner: Owner):
     return billing.save_settings(owner.restaurant_id, body)
 
 
+@router.get("/bills", response_model=list[BillOut])
+def recent_bills(owner: Owner):
+    return billing.recent(owner.restaurant_id)
+
+
 @router.post("/bills", response_model=BillOut, status_code=201)
 def make_bill(body: ManualBill, owner: Owner):
     return billing.make(owner.restaurant_id, body.table_id, body.discount_percent)
+
+
+@router.put("/calendar", status_code=204)
+def set_calendar(body: CalendarSettings, owner: Owner):
+    money.set_country(owner.restaurant_id, body.country)
+
+
+@router.get("/money", response_model=MonthOut)
+def money_month(owner: Owner, month: Annotated[str | None, Query(pattern=MONTH)] = None):
+    return money.month(owner.restaurant_id, month)
+
+
+@router.post("/expenses", response_model=ExpenseOut, status_code=201)
+def add_expense(body: ExpenseIn, owner: Owner):
+    return money.add_expense(owner.restaurant_id, body)
+
+
+@router.delete("/expenses/{expense_id}", status_code=204)
+def remove_expense(expense_id: UUID, owner: Owner):
+    money.remove(owner.restaurant_id, Expense, expense_id)
+
+
+@router.post("/events", response_model=EventOut, status_code=201)
+def add_event(body: EventIn, owner: Owner):
+    return money.add_event(owner.restaurant_id, body)
+
+
+@router.delete("/events/{event_id}", status_code=204)
+def remove_event(event_id: UUID, owner: Owner):
+    money.remove(owner.restaurant_id, DiaryEvent, event_id)

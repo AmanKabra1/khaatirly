@@ -1,6 +1,15 @@
 from fastapi import APIRouter
 
-from app.schemas.auth import KitchenLogin, OwnerLogin, Refresh, Tokens
+from app.api.deps import Member
+from app.schemas.auth import (
+    KitchenLogin,
+    OwnerLogin,
+    Profile,
+    ProfileChange,
+    Refresh,
+    SecretChange,
+    Tokens,
+)
 from app.services import auth
 
 router = APIRouter(prefix="/auth")
@@ -19,3 +28,18 @@ def staff(body: KitchenLogin):
 @router.post("/refresh", response_model=Tokens)
 def refresh(body: Refresh):
     return auth.refresh(body.refresh_token)
+
+
+@router.get("/me", response_model=Profile)
+def me(who: Member):
+    return auth.profile(who)
+
+
+@router.put("/me", response_model=Profile)
+def change_me(body: ProfileChange, who: Member):
+    return auth.change_profile(who, body)
+
+
+@router.put("/me/secret", response_model=Tokens)
+def change_secret(body: SecretChange, who: Member):
+    return auth.change_secret(who, body.current, body.new)

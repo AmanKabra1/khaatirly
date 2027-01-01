@@ -4,6 +4,7 @@ import { staffCall, staffStore } from "../../shared/api/client";
 import type { Board, ServiceSettings, Table, Task } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { waited } from "../../shared/time";
+import { byArea } from "../../shared/areas";
 import { Button, Card, ErrorText } from "../../shared/ui";
 
 const STATES = {
@@ -50,8 +51,11 @@ export function FloorTab() {
         <ErrorText error={change.error ?? tables.error} />
         <section aria-label="Tables">
           <h2 className="text-lg font-bold">Live floor</h2>
+          {byArea(tables.data ?? []).map(([area, rows]) => (
+          <div key={area}>
+          {area && <h3 className="mt-3 font-semibold">{area}</h3>}
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-            {tables.data?.map((table) => {
+            {rows.map((table) => {
               const mine = tasks.filter((t) => t.table === table.label);
               const { label, Icon, look } = STATES[stateOf(table, mine)];
               const names = [...new Set(mine.map((t) => name(t.waiter_id)).filter(Boolean))];
@@ -66,6 +70,8 @@ export function FloorTab() {
               );
             })}
           </div>
+          </div>
+          ))}
         </section>
 
         <section aria-label="Work in progress">

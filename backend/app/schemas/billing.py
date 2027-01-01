@@ -13,6 +13,15 @@ class BillLine(BaseModel):
     amount_paise: int
 
 
+class ExtraTax(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    percent: float = Field(gt=0, le=30)
+
+
+class ExtraLine(ExtraTax):
+    amount_paise: int
+
+
 class BillOut(BaseModel):
     id: UUID
     number: str
@@ -31,7 +40,13 @@ class BillOut(BaseModel):
     cgst_paise: int
     sgst_paise: int
     total_paise: int
+    extra_taxes: list[ExtraLine] = []
     upi_link: str | None = None
+    payer: str | None = None
+
+
+class AskBill(BaseModel):
+    name: str = Field(default="", max_length=40)
 
 
 class PayWith(BaseModel):
@@ -46,6 +61,7 @@ class BillingSettings(BaseModel):
     discount_percent: int = Field(ge=0, le=100)
     discount_min_paise: int = Field(ge=0, le=10_000_000)
     games_on: bool
+    extra_taxes: list[ExtraTax] = Field(default_factory=list, max_length=5)
 
 
 class ManualBill(BaseModel):

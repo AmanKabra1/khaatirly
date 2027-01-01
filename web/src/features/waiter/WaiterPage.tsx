@@ -6,6 +6,7 @@ import type { MyWork, Task } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
 import { waited } from "../../shared/time";
 import { Button, ErrorText } from "../../shared/ui";
+import { Gifts } from "../kitchen/Gifts";
 
 /** Calls and food ready to carry come first; the rest is still cooking. */
 const urgency = (t: Task) => (t.kind === "request" ? 0 : t.status === "ready" ? 1 : 2);
@@ -49,6 +50,7 @@ export function WaiterPage() {
         </span>
       </button>
       <ErrorText error={change.error} />
+      <Gifts base="/waiter" />
 
       {!sorted.length && (
         <p className="grid justify-items-center gap-2 py-12 text-center">

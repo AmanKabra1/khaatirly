@@ -89,6 +89,7 @@ def tables(restaurant_id: UUID) -> list[TableOut]:
             TableOut(
                 id=t.id,
                 label=t.label,
+                area=t.area,
                 qr_token=t.qr_token,
                 pin=s.pin if s else None,
                 card_pin=t.pin if printed else None,
@@ -107,17 +108,27 @@ def new_table_pin(restaurant_id: UUID, table_id: UUID) -> None:
             current.pin = table.pin
 
 
-def add_table(restaurant_id: UUID, label: str) -> TableOut:
+def add_table(restaurant_id: UUID, label: str, area: str = "") -> TableOut:
     try:
         with tenant_session(restaurant_id) as db:
             row = DiningTable(
-                restaurant_id=restaurant_id, label=label, qr_token=secrets.token_urlsafe(16)
+                restaurant_id=restaurant_id,
+                label=label,
+                area=area.strip(),
+                qr_token=secrets.token_urlsafe(16),
             )
             db.add(row)
             db.flush()
-            return TableOut(id=row.id, label=row.label, qr_token=row.qr_token, pin=None)
+            return TableOut(
+                id=row.id, label=row.label, area=row.area, qr_token=row.qr_token, pin=None
+            )
     except IntegrityError as error:
         raise Conflict("A table with this name already exists") from error
+
+
+def set_table_area(restaurant_id: UUID, table_id: UUID, area: str) -> None:
+    with tenant_session(restaurant_id) as db:
+        _found(db, DiningTable, table_id).area = area.strip()
 
 
 def open_table(restaurant_id: UUID, table_id: UUID) -> str:
@@ -151,7 +162,14 @@ def close_table(restaurant_id: UUID, table_id: UUID) -> UUID | None:
 def staff_list(restaurant_id: UUID) -> list[StaffOut]:
     with tenant_session(restaurant_id) as db:
         return [
-            StaffOut(id=s.id, name=s.name, login=s.login, role=s.role)
+            StaffOut(
+                id=s.id,
+                name=s.name,
+                login=s.login,
+                role=s.role,
+                phone=s.phone,
+                changes=s.changes[::-1],
+            )
             for s in db.scalars(select(Staff).where(Staff.role != "owner").order_by(Staff.name))
         ]
 

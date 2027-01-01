@@ -40,6 +40,11 @@ class Order(Identified, Base):
     status: Mapped[str] = mapped_column(default="placed")
     idempotency_key: Mapped[str]
     cancel_reason: Mapped[str | None]
+    # The phone that ordered, so visits and gifts go to people who ordered.
+    visitor_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("visitor.id", ondelete="SET NULL"), index=True
+    )
+    bill_id: Mapped[UUID | None] = mapped_column(ForeignKey("bill.id"), index=True)
     waiter_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("staff.id", ondelete="SET NULL"), index=True
     )

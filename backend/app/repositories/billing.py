@@ -6,8 +6,29 @@ from sqlalchemy.orm import Session
 from app.models import Bill, DiningTable, TableSession
 
 
-def live_bill(db: Session, session_id: UUID) -> Bill | None:
-    return db.scalar(select(Bill).where(Bill.session_id == session_id, Bill.status != "void"))
+def unpaid_of_session(db: Session, session_id: UUID) -> list[Bill]:
+    query = select(Bill).where(Bill.session_id == session_id, Bill.status == "unpaid")
+    return list(db.scalars(query.order_by(Bill.created_at)))
+
+
+def paid_of_session(db: Session, session_id: UUID) -> list[Bill]:
+    """Newest first."""
+    query = select(Bill).where(Bill.session_id == session_id, Bill.status == "paid")
+    return list(db.scalars(query.order_by(Bill.paid_at.desc())))
+
+
+def latest(db: Session, limit: int) -> list[Bill]:
+    query = select(Bill).where(Bill.status != "void").order_by(Bill.created_at.desc())
+    return list(db.scalars(query.limit(limit)))
+
+
+def owner_discount(db: Session, session_id: UUID) -> int | None:
+    """The discount the owner last gave this table, on a bill that was not paid."""
+    query = select(Bill).where(Bill.session_id == session_id, Bill.status != "paid")
+    for bill in db.scalars(query.order_by(Bill.created_at.desc())):
+        if bill.details.get("manual_discount"):
+            return bill.details["discount_percent"]
+    return None
 
 
 def void_unpaid(db: Session, session_id: UUID) -> None:

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from hmac import compare_digest
 from uuid import UUID
 
@@ -20,10 +21,14 @@ from app.schemas.ordering import (
     OrderOut,
     PlacedOrder,
 )
+from app.services.loyalty_memory import visitor_for
 
 MAX_PIN_FAILURES = 10
+# A table where nothing was ever ordered belongs to nobody after this long.
+EMPTY_SITTING = timedelta(hours=1)
 joins = RateLimit(tries=10, seconds=60)
 orders_per_table = RateLimit(tries=6, seconds=60)
+previews = RateLimit(tries=60, seconds=60)
 
 NEXT: dict[str, set[str]] = {
     "placed": {"accepted", "cancelled"},
@@ -33,6 +38,21 @@ NEXT: dict[str, set[str]] = {
     "served": set(),
     "cancelled": set(),
 }
+
+
+def menu_restaurant(qr_token: str) -> UUID:
+    """For looking at the menu without sitting down: no PIN, nothing saved."""
+    previews.check(qr_token)
+    restaurant_id = restaurant_for("qr", qr_token)
+    if not restaurant_id:
+        raise NotFound("This QR code is not valid")
+    return restaurant_id
+
+
+def _abandoned(db: Session, sitting: TableSession) -> bool:
+    """Someone scanned, ordered nothing and left. The next customers start fresh."""
+    old = datetime.now(UTC) - sitting.created_at > EMPTY_SITTING
+    return old and not order_repo.orders_of_session(db, sitting.id)
 
 
 def join_table(qr_token: str, pin: str) -> GuestSession:
@@ -46,6 +66,10 @@ def join_table(qr_token: str, pin: str) -> GuestSession:
         # Lock the table, so two phones starting at once share one sitting.
         db.get_one(DiningTable, table.id, with_for_update=True)
         current = order_repo.live_session_for_table(db, table.id)
+        if current and restaurant.self_start and _abandoned(db, current):
+            current.status = "closed"
+            db.flush()
+            current = None
         if not current:
             if not restaurant.self_start:
                 raise Conflict("Ask the staff to open this table")
@@ -149,6 +173,8 @@ def place_order(restaurant_id: UUID, session_id: UUID, data: OrderIn) -> PlacedO
             db.flush()
             # More food means the old bill is wrong. A new one is made when asked.
             bill_repo.void_unpaid(db, session_id)
+            if data.visitor:
+                order.visitor_id = visitor_for(db, restaurant_id, data.visitor).id
         table = db.get_one(DiningTable, db.get_one(TableSession, session_id).table_id)
         return PlacedOrder(
             **order_out(order, table.label).model_dump(),
@@ -181,5 +207,7 @@ def change_status(restaurant_id: UUID, order_id: UUID, new: str, reason: str) ->
         if not order_repo.move_order(db, order_id, order.status, new, saved_reason):
             raise Conflict("Someone else just changed this order")
         if new == "cancelled":
-            bill_repo.void_unpaid(db, order.session_id)
+            for bill in bill_repo.unpaid_of_session(db, order.session_id):
+                if bill.id == order.bill_id:
+                    bill.status = "void"
         return order.session_id

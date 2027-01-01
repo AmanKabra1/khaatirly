@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router";
 import { LoginPage } from "../features/auth/LoginPage";
+import { ProfileButton } from "../features/auth/ProfileButton";
 import { Start } from "../features/auth/Start";
 import { GuestPage } from "../features/guest/GuestPage";
 import { KitchenPage } from "../features/kitchen/KitchenPage";
@@ -26,6 +27,7 @@ function StaffLayout({ children, roles }: { children: ReactNode; roles: string[]
           {staff.role === "owner" && <NavLink className={tab} to="/owner">Manage</NavLink>}
           {staff.role !== "waiter" && <NavLink className={tab} to="/kitchen">Kitchen</NavLink>}
           <Button quiet onClick={() => { staffStore.write(null); void navigate("/login"); }}>Sign out</Button>
+          <ProfileButton />
         </nav>
       </header>
       <InstallCard why="Open your work screen in one tap. You stay signed in." />

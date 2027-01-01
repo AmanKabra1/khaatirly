@@ -2,12 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { staffCall, staffStore } from "../../shared/api/client";
-import type { Diet, Item, Menu, Option, Staff, Table } from "../../shared/api/types";
+import type { Diet, Item, Menu, Option, Staff, Table, ProfileEdit } from "../../shared/api/types";
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
 import { BillingTab } from "./BillingTab";
 import { FloorTab } from "./FloorTab";
+import { HomeTab, useNeeds } from "./HomeTab";
+import { byArea } from "../../shared/areas";
 import { ImportMenu } from "./import/ImportMenu";
+import { MoneyTab } from "./MoneyTab";
 import { OffersTab } from "./OffersTab";
 import { WifiTab } from "./WifiTab";
 
@@ -27,15 +30,21 @@ const values = (event: FormEvent<HTMLFormElement>) => {
 };
 
 export function OwnerPage() {
-  const [tab, setTab] = useState<"Floor" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi" | "Billing">("Menu");
+  const [tab, setTab] = useState<"Home" | "Floor" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi" | "Billing" | "Money & calendar">("Home");
+  const { total } = useNeeds();
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        {(["Floor", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi", "Billing"] as const).map((name) => (
-          <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>{name}</Button>
+        {(["Home", "Floor", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi", "Billing", "Money & calendar"] as const).map((name) => (
+          <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>
+            {name}{" "}
+            {name === "Home" && total > 0 && (
+              <span className="ml-1 rounded-full bg-red-700 px-2 text-xs text-white">{total}</span>
+            )}
+          </Button>
         ))}
       </div>
-      {tab === "Floor" ? <FloorTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : tab === "Wi-Fi" ? <WifiTab /> : <BillingTab />}
+      {tab === "Home" ? <HomeTab /> : tab === "Floor" ? <FloorTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : tab === "Wi-Fi" ? <WifiTab /> : tab === "Billing" ? <BillingTab /> : <MoneyTab />}
     </>
   );
 }
@@ -208,20 +217,57 @@ function TablesTab() {
       )}
       <form className="mb-4 flex flex-wrap items-end gap-2 print:hidden" onSubmit={(e) => {
         const form = e.currentTarget;
-        const { label } = values(e);
-        change.mutate({ path: "/admin/tables", method: "POST", body: { label } }, { onSuccess: () => form.reset() });
+        const { label, area } = values(e);
+        change.mutate({ path: "/admin/tables", method: "POST", body: { label, area } }, { onSuccess: () => form.reset() });
       }}>
         <Field label="New table name" name="label" required maxLength={20} />
+        <Field label="Floor or area (optional)" name="area" maxLength={30} list="areas" />
+        <datalist id="areas">
+          {[...new Set(tables.data?.map((t) => t.area).filter(Boolean))].map((a) => <option key={a} value={a} />)}
+        </datalist>
         <Button>Add table</Button>
         <Button type="button" quiet onClick={() => window.print()}>Print QR cards</Button>
       </form>
       <ErrorText error={tables.error ?? change.error} />
+      {byArea(tables.data ?? []).map(([area, rows]) => (
+      <section key={area} aria-label={area || "Tables"} className="mb-4">
+      {area && <h2 className="mb-2 text-lg font-bold">{area}</h2>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {tables.data?.map((t) => <QrCard key={t.id} table={t} name={staffStore.read()?.restaurant_name ?? ""}
+        {rows.map((t) => <div key={t.id} className="grid content-start gap-1"><QrCard table={t} name={staffStore.read()?.restaurant_name ?? ""}
           onNewPin={() => window.confirm(`Change the PIN of ${t.label}? Print its card again after this.`) &&
-            change.mutate({ path: `/admin/tables/${t.id}/pin`, method: "POST" })} />)}
+            change.mutate({ path: `/admin/tables/${t.id}/pin`, method: "POST" })} />
+          <input aria-label={`Floor or area of table ${t.label}`} placeholder="Floor or area" list="areas"
+            defaultValue={t.area} maxLength={30} key={t.area}
+            onBlur={(e) => e.target.value !== t.area &&
+              change.mutate({ path: `/admin/tables/${t.id}/area`, method: "PUT", body: { area: e.target.value } })}
+            className="min-h-10 rounded-lg border border-orange-900/30 bg-white px-3 text-sm print:hidden" />
+        </div>)}
       </div>
+      </section>
+      ))}
     </>
+  );
+}
+
+const fieldName: Record<string, string> = { name: "name", phone: "mobile number" };
+
+/** What this person changed in their own profile, newest first. */
+function StaffChanges({ changes }: { changes: ProfileEdit[] }) {
+  if (!changes.length) return null;
+  return (
+    <details className="text-sm">
+      <summary className="min-h-11 cursor-pointer content-center font-medium text-orange-800">
+        Changed by them ({changes.length})
+      </summary>
+      <ul className="grid gap-1">
+        {changes.map((change) => (
+          <li key={change.at + change.field}>
+            {new Date(change.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}: {fieldName[change.field] ?? change.field}{" "}
+            {change.old || "(empty)"} → <strong>{change.new || "(empty)"}</strong>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -251,8 +297,12 @@ function StaffTab() {
         </form>
       </Card>
       {staff.data?.map((member) => (
-        <Card key={member.id} className="flex items-center justify-between">
-          <span><strong>{member.name}</strong> · {member.login} · <span className="capitalize">{member.role}</span></span>
+        <Card key={member.id} className="flex items-center justify-between gap-3">
+          <div className="min-w-0 wrap-anywhere">
+            <p><strong>{member.name}</strong> · {member.login} · <span className="capitalize">{member.role}</span></p>
+            {member.phone && <p className="text-sm">Mobile: <a className="underline" href={`tel:${member.phone}`}>{member.phone}</a></p>}
+            <StaffChanges changes={member.changes} />
+          </div>
           <Button quiet onClick={() => window.confirm(`Remove ${member.name}?`) &&
             change.mutate({ path: `/admin/staff/${member.id}`, method: "DELETE" })}>Remove</Button>
         </Card>

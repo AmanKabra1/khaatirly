@@ -11,6 +11,7 @@ Each phase ends deployed and tested. The next one starts after its "done when" t
 | 4. Games | Lobby, Guess the Dish, Price Is Close, rewards, owner controls | Two tables finish a match on separate phones |
 | 5. AI and extras | Menu photo import, suggestions, split bill, reports, feedback | An owner imports a real menu and publishes after review |
 | 6. Growth | Marketing site, Search Console, Google Ads, Play Store app, plans and billing | Site indexed; app listed |
+| 7. Online delivery orders | Owner section for Swiggy, Zomato and other app orders: by hand first, then through a connector company ([details](09-delivery-apps.md)) | An app order reaches the kitchen board and shows in the money page |
 
 ## Tests in every phase
 
@@ -85,3 +86,9 @@ Phase 1 check passed on 2026-12-31: an order placed from a real phone reached th
 
 Install prompt (2026-12-31): staff see it after signing in, guests only from their second visit.
 The installed app opens the staff screen, or asks a guest to scan the table QR.
+
+## Staff profiles (2027-01-01)
+
+- Each signed-in person can change their name, mobile number and password or PIN.
+- The owner sees staff names, numbers and the last 10 changes under Manage, then Staff. Passwords and
+  PINs are never shown or recorded.

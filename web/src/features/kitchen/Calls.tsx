@@ -21,7 +21,7 @@ function beep() {
   }
 }
 
-export function Calls() {
+export function Calls({ billed = [] }: { billed?: string[] }) {
   const queries = useQueryClient();
   const calls = useQuery({
     queryKey: ["calls"],
@@ -39,14 +39,16 @@ export function Calls() {
     seen.current = new Set(calls.data.map((c) => c.id));
   }, [calls.data]);
 
+  const shown = calls.data?.filter((c) => c.kind !== "bill" || !billed.includes(c.table ?? ""));
+
   return (
     <div aria-live="polite">
       <ErrorText error={calls.error ?? done.error} />
-      {!!calls.data?.length && (
+      {!!shown?.length && (
         <section className="mb-6 rounded-2xl border-2 border-red-600 bg-red-50 p-3">
-          <h2 className="flex items-center gap-2 text-xl font-bold"><BellRing aria-hidden className="size-5" />Tables calling ({calls.data.length})</h2>
+          <h2 className="flex items-center gap-2 text-xl font-bold"><BellRing aria-hidden className="size-5" />Tables calling ({shown.length})</h2>
           <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {calls.data.map((c) => {
+            {shown.map((c) => {
               const { Icon, label } = REQUESTS[c.kind];
               return (
                 <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 shadow-sm">

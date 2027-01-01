@@ -82,7 +82,12 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
 
   if (paid) return <PaidScreen bill={bill.data!} onDone={onEnded} />;
   if (!menu.data) {
-    return <p className="p-6">{menu.error ? menu.error.message : "Loading the menu…"}</p>;
+    return (
+      <div className="grid justify-items-start gap-3 p-6">
+        <p role="status">{menu.error ? menu.error.message : "Loading the menu…"}</p>
+        {menu.error && <Button onClick={() => void menu.refetch()}>Try again</Button>}
+      </div>
+    );
   }
   const { items, categories } = menu.data;
   const shown = items.filter(

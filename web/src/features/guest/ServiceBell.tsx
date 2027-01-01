@@ -1,15 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Bell, Check, Wifi as WifiIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { RequestKind, ServiceRequest, Wifi } from "../../shared/api/types";
 import { REQUESTS } from "../../shared/requests";
 import { Button, ErrorText, Eye } from "../../shared/ui";
+import { useDialog } from "../../shared/ui/useDialog";
 
 /** The bar along the bottom: the cart link, when there is one, and the bell beside it. */
 export function ServiceBell({ token, children }: { token: string; children?: ReactNode }) {
   const queries = useQueryClient();
   const [open, setOpen] = useState(false);
+  const panel = useDialog(() => setOpen(false));
   const mine = useQuery({
     queryKey: ["requests", token],
     queryFn: () => call<ServiceRequest[]>("/guest/requests", { token }),
@@ -26,13 +28,6 @@ export function ServiceBell({ token, children }: { token: string; children?: Rea
   const waiting = new Set(mine.data?.map((r) => r.kind));
 
   // On the window: a tapped button is disabled or removed, so focus leaves the panel.
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [open]);
-
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-orange-900/10 bg-orange-50 px-4 py-3">
@@ -54,12 +49,12 @@ export function ServiceBell({ token, children }: { token: string; children?: Rea
 
       {open && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="How can we help?"
+          <div ref={panel} role="dialog" aria-modal="true" aria-label="How can we help?"
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-orange-50 p-5 shadow-2xl sm:mb-4 sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold">How can we help?</h2>
-              <Button quiet autoFocus onClick={() => setOpen(false)}>Close</Button>
+              <Button quiet data-autofocus onClick={() => setOpen(false)}>Close</Button>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {(Object.keys(REQUESTS) as RequestKind[]).map((kind) => {

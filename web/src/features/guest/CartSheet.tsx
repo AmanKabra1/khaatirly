@@ -1,8 +1,8 @@
-import { useEffect } from "react";
 import type { Item } from "../../shared/api/types";
 import { formatPaise } from "../../shared/money";
 import { Button, ErrorText } from "../../shared/ui";
 import { cartTotal, unitPrice, type CartLine } from "./cart";
+import { useDialog } from "../../shared/ui/useDialog";
 
 interface Props {
   cart: CartLine[];
@@ -16,19 +16,14 @@ interface Props {
 
 /** Opens over the menu from "View cart". */
 export function CartSheet({ cart, items, busy, error, onChange, onPlace, onClose }: Props) {
-  useEffect(() => {
-    const close = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [onClose]);
-
+  const panel = useDialog(onClose);
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Your cart" onClick={(e) => e.stopPropagation()}
+      <div ref={panel} role="dialog" aria-modal="true" aria-label="Your cart" onClick={(e) => e.stopPropagation()}
         className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-orange-50 p-5 shadow-2xl sm:mb-4 sm:rounded-3xl">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-2xl font-bold">Your cart</h2>
-          <Button quiet autoFocus onClick={onClose}>Close</Button>
+          <Button quiet data-autofocus onClick={onClose}>Close</Button>
         </div>
         <ul className="mt-2 divide-y divide-orange-900/10 overflow-y-auto">
           {cart.map((line, index) => {

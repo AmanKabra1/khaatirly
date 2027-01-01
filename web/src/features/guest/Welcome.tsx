@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Gift, Lock, Sparkles } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
@@ -6,6 +6,7 @@ import type { GuestOffer, Item, Welcome as Info } from "../../shared/api/types";
 import { InstallCard } from "../../shared/pwa/InstallCard";
 import { Button, ErrorText } from "../../shared/ui";
 import { newKey, type CartLine } from "./cart";
+import { useDialog } from "../../shared/ui/useDialog";
 
 const KEY = "khaatirly.visitor";
 
@@ -28,6 +29,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
   const queries = useQueryClient();
   const [open, setOpen] = useState(true);
   const [forgotten, setForgotten] = useState(false);
+  const panel = useDialog(() => setOpen(false));
   const info = useQuery({
     queryKey: ["welcome", token],
     queryFn: () => call<Info>("/guest/welcome", { method: "POST", token, body: { visitor: visitorKey() } }),
@@ -48,13 +50,6 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
     },
   });
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [open]);
-
   if (!info.data || forgotten) return null;
   const { visit, last_order, offers } = info.data;
   if (visit === 1 && !offers.length) return null;
@@ -73,7 +68,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
 
       {open && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={visit > 1 ? "Welcome back" : "Welcome"}
+          <div ref={panel} role="dialog" aria-modal="true" aria-label={visit > 1 ? "Welcome back" : "Welcome"}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-orange-50 p-5 shadow-2xl sm:mb-4 sm:rounded-3xl">
             <h2 className="text-2xl font-bold">{visit > 1 ? "Welcome back!" : "Welcome!"}</h2>
@@ -98,7 +93,7 @@ export function Welcome({ token, items, ordered, onAgain }: Props) {
               </section>
             )}
 
-            <Button autoFocus className="mt-4 w-full" onClick={() => setOpen(false)}>See the menu</Button>
+            <Button data-autofocus className="mt-4 w-full" onClick={() => setOpen(false)}>See the menu</Button>
             <p className="mt-2 text-center text-xs">
               We remember this phone to count visits. No name or number is kept.{" "}
               <button type="button" disabled={forget.isPending} onClick={() => forget.mutate()}

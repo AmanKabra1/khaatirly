@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../shared/api/client";
 import type { GameState } from "../../shared/api/types";
 import { Button, ErrorText, Field } from "../../shared/ui";
+import { useDialog } from "../../shared/ui/useDialog";
 
 export function Game({ token, onClose }: { token: string; onClose: () => void }) {
+  const panel = useDialog(onClose);
   const queries = useQueryClient();
   const key = ["game", token];
   const game = useQuery({
@@ -28,7 +30,7 @@ export function Game({ token, onClose }: { token: string; onClose: () => void })
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Guess the Dish"
+    <div ref={panel} role="dialog" aria-modal="true" aria-label="Guess the Dish"
       className="fixed inset-0 z-30 overflow-y-auto bg-orange-50 p-4">
       <div className="mx-auto max-w-md">
         <div className="flex items-center justify-between gap-3">

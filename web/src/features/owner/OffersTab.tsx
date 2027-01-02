@@ -43,7 +43,8 @@ export function OffersTab() {
               <option value="gift">Gift handed over by staff</option>
             </select>
           </label>
-          <Field label="From which visit (1 = every guest)" name="from_visit" type="number" min={1} max={100} defaultValue={1} required />
+          <Field label="Show from visit number" name="from_visit" type="number" min={1} max={100} defaultValue={2} required />
+          <p className="text-xs">1 = everyone, even a first-time guest. 2 = only people who have eaten here before.</p>
           <Field label="Gift only for table orders of at least (₹)" name="min_order" inputMode="decimal" placeholder="300" />
           <p className="text-xs">A visit counts once a day, after the bill is paid. One gift per table each visit.</p>
           <Button disabled={change.isPending}>Add</Button>

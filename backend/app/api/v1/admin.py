@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Query
 from app.api.deps import Owner
 from app.integrations import hub
 from app.models import DiaryEvent, Expense
+from app.schemas.activity import Activity
 from app.schemas.billing import BillingSettings, BillOut, ManualBill
 from app.schemas.loyalty import OfferIn, OfferOut
 from app.schemas.menu import CategoryIn, CategoryOut, ItemIn, ItemOut, Menu
@@ -17,9 +18,17 @@ from app.schemas.menu_import import (
     ReadRequest,
 )
 from app.schemas.money import CalendarSettings, EventIn, EventOut, ExpenseIn, ExpenseOut, MonthOut
-from app.schemas.ordering import StaffIn, StaffOut, TableArea, TableIn, TableOut
+from app.schemas.ordering import (
+    StaffIn,
+    StaffOut,
+    StationIn,
+    TableArea,
+    TableIn,
+    TableOut,
+)
 from app.schemas.service import Wifi
 from app.services import (
+    activity,
     billing,
     dispatch,
     loyalty,
@@ -46,6 +55,16 @@ def add_category(body: CategoryIn, owner: Owner):
 @router.put("/categories/{key}", response_model=CategoryOut)
 def edit_category(key: UUID, body: CategoryIn, owner: Owner):
     return management.save_category(owner.restaurant_id, body, key)
+
+
+@router.get("/activity", response_model=Activity)
+def staff_activity(owner: Owner):
+    return activity.today(owner.restaurant_id)
+
+
+@router.put("/categories/{key}/station", status_code=204)
+def set_station(key: UUID, body: StationIn, owner: Owner):
+    management.set_station(owner.restaurant_id, key, body.station)
 
 
 @router.delete("/categories/{key}", status_code=204)

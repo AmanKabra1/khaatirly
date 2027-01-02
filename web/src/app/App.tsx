@@ -7,7 +7,10 @@ import { GuestPage } from "../features/guest/GuestPage";
 import { KitchenPage } from "../features/kitchen/KitchenPage";
 import { OwnerPage } from "../features/owner/OwnerPage";
 import { WaiterPage } from "../features/waiter/WaiterPage";
+import { OwnerAlerts } from "../features/owner/OwnerAlerts";
+import { AlertsCard } from "../shared/AlertsCard";
 import { staffStore } from "../shared/api/client";
+import { turnPushOff } from "../shared/push";
 import { InstallCard } from "../shared/pwa/InstallCard";
 import { Button } from "../shared/ui";
 
@@ -26,11 +29,13 @@ function StaffLayout({ children, roles }: { children: ReactNode; roles: string[]
         <nav className="flex items-center gap-2">
           {staff.role === "owner" && <NavLink className={tab} to="/owner">Manage</NavLink>}
           {staff.role !== "waiter" && <NavLink className={tab} to="/kitchen">Kitchen</NavLink>}
-          <Button quiet onClick={() => { staffStore.write(null); void navigate("/login"); }}>Sign out</Button>
+          <Button quiet onClick={() => void turnPushOff().catch(() => {}).finally(() => { staffStore.write(null); void navigate("/login"); })}>Sign out</Button>
           <ProfileButton />
         </nav>
       </header>
       <InstallCard why="Open your work screen in one tap. You stay signed in." />
+      <AlertsCard role={staff.role} />
+      {staff.role === "owner" && <OwnerAlerts />}
       {children}
     </div>
   );

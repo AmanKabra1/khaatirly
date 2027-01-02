@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, ConciergeBell, Coffee, Hourglass } from "lucide-react";
 import { staffCall, staffStore } from "../../shared/api/client";
 import type { MyWork, Task } from "../../shared/api/types";
+import { useAlerts } from "../../shared/alert";
 import { useLive } from "../../shared/live/useLive";
 import { waited } from "../../shared/time";
 import { Button, ErrorText } from "../../shared/ui";
@@ -25,12 +26,32 @@ export function WaiterPage() {
     onSettled: () => queries.invalidateQueries({ queryKey: ["work"] }),
   });
 
-  const seen = useRef<Set<string> | null>(null);
+  // Food to carry, a call and money each sound different. A new way to pay rings again.
+  const news = useMemo(
+    () =>
+      work.data?.tasks
+        .filter((t) => urgency(t) < 2)
+        .map((t) => ({
+          key: `${t.id}:${t.status}:${t.method}`,
+          kind: t.bill_id ? ("money" as const) : t.kind === "request" ? ("call" as const) : ("ready" as const),
+        })),
+    [work.data],
+  );
+  useAlerts(news);
+
+  // Keeps the screen awake on duty, because a locked phone cannot ring.
+  const onDuty = work.data?.on_duty;
   useEffect(() => {
-    if (!work.data) return;
-    if (seen.current && work.data.tasks.some((t) => !seen.current!.has(t.id))) navigator.vibrate?.(200);
-    seen.current = new Set(work.data.tasks.map((t) => t.id));
-  }, [work.data]);
+    if (!onDuty || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | undefined;
+    const take = () => void navigator.wakeLock.request("screen").then((l) => (lock = l)).catch(() => {});
+    take();
+    document.addEventListener("visibilitychange", take);
+    return () => {
+      document.removeEventListener("visibilitychange", take);
+      void lock?.release();
+    };
+  }, [onDuty]);
 
   if (!work.data) return <p>{work.error?.message ?? "Loading…"}</p>;
   const { on_duty, tasks } = work.data;
@@ -49,6 +70,7 @@ export function WaiterPage() {
           <span className="size-6 rounded-full bg-white" />
         </span>
       </button>
+      <p className="text-sm">Keep this screen open, or turn on phone notifications above.</p>
       <ErrorText error={change.error} />
       <Gifts base="/waiter" />
 

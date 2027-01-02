@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAlerts } from "../../shared/alert";
 import { ApiError, call } from "../../shared/api/client";
 import type { Bill, Diet, GuestSession, Item, Menu, Order } from "../../shared/api/types";
 import { useLive } from "../../shared/live/useLive";
@@ -48,6 +49,12 @@ export function TableMenu({ session, onEnded }: { session: GuestSession; onEnded
     queryFn: () => call<Bill | null>("/guest/bill", { token }),
     refetchInterval: 4_000,
   });
+  // The guest hears when their order moves on.
+  const news = useMemo(
+    () => orders.data?.map((o) => ({ key: `${o.id}:${o.status}`, kind: o.status === "ready" ? ("ready" as const) : ("update" as const) })),
+    [orders.data],
+  );
+  useAlerts(news);
   const ended = orders.error instanceof ApiError && orders.error.status === 401;
   const paid = bill.data?.status === "paid";
   const { refetch: checkBill } = bill;

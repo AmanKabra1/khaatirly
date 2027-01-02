@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.db import tenant_session
-from app.core.errors import Conflict, NotFound, SignInFailed, TooManyTries
+from app.core.errors import Conflict, NotAllowed, NotFound, SignInFailed, TooManyTries
 from app.core.security import Principal, RateLimit
-from app.models import DiningTable, MenuItem, Order, OrderItem, Restaurant, TableSession
+from app.models import DiningTable, MenuItem, Order, OrderItem, Restaurant, Staff, TableSession
 from app.repositories import billing as bill_repo
 from app.repositories import menu as menu_repo
 from app.repositories import ordering as order_repo
@@ -31,6 +31,7 @@ orders_per_table = RateLimit(tries=6, seconds=60)
 previews = RateLimit(tries=60, seconds=60)
 
 NEXT: dict[str, set[str]] = {
+    "pending": {"placed", "cancelled"},
     "placed": {"accepted", "cancelled"},
     "accepted": {"cooking", "cancelled"},
     "cooking": {"ready", "cancelled"},
@@ -113,7 +114,20 @@ def price_line(item: MenuItem | None, line: LineIn) -> tuple[int, list[str]]:
     return item.price_paise + sum(available[name] for name in chosen), chosen
 
 
-def order_out(order: Order, table: str | None = None) -> OrderOut:
+def note_step(db: Session, order: Order, status: str, staff_id: UUID | None) -> None:
+    """Kept so the owner can see who did what."""
+    member = db.get(Staff, staff_id) if staff_id else None
+    step = {
+        "status": status,
+        "by": member.name if member else None,
+        "at": datetime.now(UTC).isoformat(),
+    }
+    order.steps = [*order.steps, step]
+
+
+def order_out(
+    order: Order, table: str | None = None, stations: dict[UUID, str] | None = None
+) -> OrderOut:
     lines = [
         LineOut(
             name=i.name_snapshot,
@@ -121,6 +135,8 @@ def order_out(order: Order, table: str | None = None) -> OrderOut:
             options=i.options_snapshot,
             note=i.note,
             unit_price_paise=i.price_snapshot,
+            station=(stations or {}).get(i.menu_item_id, ""),
+            ready=i.ready,
         )
         for i in order.items
     ]
@@ -153,6 +169,9 @@ def place_order(restaurant_id: UUID, session_id: UUID, data: OrderIn) -> PlacedO
                 restaurant_id=restaurant_id,
                 session_id=session_id,
                 idempotency_key=data.idempotency_key,
+                status="pending"
+                if db.get_one(Restaurant, restaurant_id).approve_orders
+                else "placed",
             )
             for position, line in enumerate(data.lines):
                 item = items.get(line.item_id)
@@ -190,15 +209,32 @@ def session_orders(restaurant_id: UUID, session_id: UUID) -> list[OrderOut]:
 
 def kitchen_orders(restaurant_id: UUID) -> list[OrderOut]:
     with tenant_session(restaurant_id) as db:
-        return [order_out(o, label) for o, label in order_repo.kitchen_orders(db)]
+        stations = menu_repo.stations_by_item(db)
+        rows = order_repo.open_orders(db, order_repo.APPROVED)
+        return [order_out(o, label, stations) for o, label in rows]
 
 
-def change_status(restaurant_id: UUID, order_id: UUID, new: str, reason: str) -> UUID:
+def waiting_for_approval(restaurant_id: UUID) -> list[OrderOut]:
+    with tenant_session(restaurant_id) as db:
+        return [order_out(o, label) for o, label in order_repo.open_orders(db, ("pending",))]
+
+
+def change_status(
+    restaurant_id: UUID,
+    order_id: UUID,
+    new: str,
+    reason: str,
+    staff_id: UUID | None = None,
+    *,
+    by_owner: bool = True,
+) -> UUID:
     """Returns the table session, so its phones can be told."""
     with tenant_session(restaurant_id) as db:
         order = db.get(Order, order_id)
         if not order:
             raise NotFound("Order not found")
+        if order.status == "pending" and not by_owner:
+            raise NotAllowed("Only the owner can approve this order")
         if new not in NEXT[order.status]:
             raise Conflict(f"An order that is {order.status} cannot become {new}")
         if new == "cancelled" and not reason.strip():
@@ -206,8 +242,31 @@ def change_status(restaurant_id: UUID, order_id: UUID, new: str, reason: str) ->
         saved_reason = reason.strip() if new == "cancelled" else None
         if not order_repo.move_order(db, order_id, order.status, new, saved_reason):
             raise Conflict("Someone else just changed this order")
+        note_step(db, order, new, staff_id)
         if new == "cancelled":
             for bill in bill_repo.unpaid_of_session(db, order.session_id):
                 if bill.id == order.bill_id:
                     bill.status = "void"
+        return order.session_id
+
+
+def station_ready(restaurant_id: UUID, order_id: UUID, station: str, staff_id: UUID) -> UUID:
+    """One counter finished its dishes. The order is ready when every counter has."""
+    with tenant_session(restaurant_id) as db:
+        # Locked, so two counters finishing together cannot both miss the last step.
+        order = db.get(Order, order_id, with_for_update=True)
+        if not order:
+            raise NotFound("Order not found")
+        if order.status != "cooking":
+            raise Conflict("Start cooking this order first")
+        stations = menu_repo.stations_by_item(db)
+        mine = [i for i in order.items if stations.get(i.menu_item_id, "") == station]
+        if not mine:
+            raise Conflict("Nothing here is cooked at this counter")
+        for item in mine:
+            item.ready = True
+        # Dishes with no counter are finished by whoever finishes last.
+        if all(i.ready or not stations.get(i.menu_item_id, "") for i in order.items):
+            order.status = "ready"
+            note_step(db, order, "ready", staff_id)
         return order.session_id

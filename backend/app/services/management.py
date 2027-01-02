@@ -54,6 +54,11 @@ def save_category(restaurant_id: UUID, data: CategoryIn, key: UUID | None = None
         return CategoryOut.model_validate(row)
 
 
+def set_station(restaurant_id: UUID, key: UUID, station: str) -> None:
+    with tenant_session(restaurant_id) as db:
+        _found(db, Category, key).station = station.strip()
+
+
 def delete_category(restaurant_id: UUID, key: UUID) -> None:
     """Hidden rather than removed: old orders still point at its deleted items."""
     with tenant_session(restaurant_id) as db:

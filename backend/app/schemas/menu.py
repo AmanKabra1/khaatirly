@@ -20,6 +20,7 @@ class CategoryIn(BaseModel):
 class CategoryOut(CategoryIn):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
+    station: str = ""
 
 
 class ItemIn(BaseModel):

@@ -5,7 +5,7 @@ import { formatPaise } from "../../shared/money";
 import { Button, Card, ErrorText } from "../../shared/ui";
 
 /** Bills waiting for money, on the owner's Home. */
-export function Bills() {
+export function Bills({ act = true }: { act?: boolean }) {
   const queries = useQueryClient();
   const bills = useQuery({
     queryKey: ["bills"],
@@ -51,8 +51,9 @@ export function Bills() {
               </label>
               <Button quiet disabled={discount.isPending}>Apply</Button>
             </form>
-            <p className="mt-2 text-sm font-semibold">Money received by:</p>
-            <div className="mt-1 grid grid-cols-3 gap-2">
+            {!act && <p className="mt-2 text-sm">The waiter collects this.</p>}
+            {act && <p className="mt-2 text-sm font-semibold">Money received by:</p>}
+            <div className="mt-1 grid grid-cols-3 gap-2" hidden={!act}>
               {(["cash", "upi", "card"] as const).map((method) => (
                 <Button key={method} quiet={bill.method !== method} disabled={paid.isPending}
                   onClick={() => window.confirm(`Table ${bill.table}${bill.payer ? ` (${bill.payer})` : ""} paid ${formatPaise(bill.total_paise)}?`) &&

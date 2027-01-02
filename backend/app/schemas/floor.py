@@ -51,3 +51,5 @@ class Assign(BaseModel):
 class ServiceSettings(BaseModel):
     self_start: bool
     orders_per_waiter: int = Field(ge=1, le=20)
+    # Left out means unchanged.
+    approve_orders: bool | None = None

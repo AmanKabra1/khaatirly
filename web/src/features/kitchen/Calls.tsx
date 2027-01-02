@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { BellRing } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffCall } from "../../shared/api/client";
@@ -6,22 +5,7 @@ import type { ServiceRequest } from "../../shared/api/types";
 import { REQUESTS } from "../../shared/requests";
 import { Button, ErrorText } from "../../shared/ui";
 
-/** A short tone. Browsers allow it only after the person has touched the page. */
-function beep() {
-  try {
-    const audio = new AudioContext();
-    const tone = audio.createOscillator();
-    tone.frequency.value = 880;
-    tone.connect(audio.destination);
-    tone.start();
-    tone.stop(audio.currentTime + 0.25);
-    tone.onended = () => void audio.close();
-  } catch {
-    // No sound on this device; the card is still shown.
-  }
-}
-
-export function Calls({ billed = [] }: { billed?: string[] }) {
+export function Calls({ billed = [], act = true }: { billed?: string[]; act?: boolean }) {
   const queries = useQueryClient();
   const calls = useQuery({
     queryKey: ["calls"],
@@ -32,13 +16,6 @@ export function Calls({ billed = [] }: { billed?: string[] }) {
     mutationFn: (id: string) => staffCall(`/floor/requests/${id}/done`, { method: "POST" }),
     onSettled: () => queries.invalidateQueries({ queryKey: ["calls"] }),
   });
-  const seen = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    if (!calls.data) return;
-    if (seen.current && calls.data.some((c) => !seen.current!.has(c.id))) beep();
-    seen.current = new Set(calls.data.map((c) => c.id));
-  }, [calls.data]);
-
   const shown = calls.data?.filter((c) => c.kind !== "bill" || !billed.includes(c.table ?? ""));
 
   return (
@@ -59,7 +36,7 @@ export function Calls({ billed = [] }: { billed?: string[] }) {
                       {new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </span>
                   </span>
-                  <Button disabled={done.isPending} onClick={() => done.mutate(c.id)}>Done</Button>
+                  {act && <Button disabled={done.isPending} onClick={() => done.mutate(c.id)}>Done</Button>}
                 </div>
               );
             })}

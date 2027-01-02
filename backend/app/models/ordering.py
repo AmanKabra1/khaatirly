@@ -48,6 +48,8 @@ class Order(Identified, Base):
     waiter_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("staff.id", ondelete="SET NULL"), index=True
     )
+    # Who moved it and when: {status, by, at}.
+    steps: Mapped[list[dict]] = mapped_column(JSONB, default=list)
     waiter: Mapped[Staff | None] = relationship(lazy="selectin")
     items: Mapped[list["OrderItem"]] = relationship(order_by="OrderItem.position", lazy="selectin")
 
@@ -64,6 +66,7 @@ class OrderItem(Identified, Base):
     options_snapshot: Mapped[list[str]] = mapped_column(JSONB, default=list)
     qty: Mapped[int]
     note: Mapped[str] = mapped_column(default="")
+    ready: Mapped[bool] = mapped_column(default=False)
 
 
 class RefreshToken(Identified, Base):

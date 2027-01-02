@@ -132,6 +132,16 @@ export function FloorTab() {
         </Card>
         <Card>
           <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5" checked={settings.data.approve_orders}
+              disabled={change.isPending} onChange={(e) => save({ approve_orders: e.target.checked })} />
+            <span>
+              <strong className="block">I approve each order</strong>
+              <span className="text-sm">The kitchen sees an order only after you approve it. Turn off when you are away.</span>
+            </span>
+          </label>
+        </Card>
+        <Card>
+          <label className="flex cursor-pointer items-start gap-3">
             <input type="checkbox" className="mt-1 size-5" checked={settings.data.self_start}
               disabled={change.isPending} onChange={(e) => save({ self_start: e.target.checked })} />
             <span>

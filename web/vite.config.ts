@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png}", "**/*latin*.woff2"], navigateFallbackDenylist: [/^\/v1/, /^\/live/] },
+      workbox: { importScripts: ["push-sw.js"], globPatterns: ["**/*.{js,css,html,svg,png}", "**/*latin*.woff2"], navigateFallbackDenylist: [/^\/v1/, /^\/live/] },
       manifest: {
         name: "Khaatirly",
         short_name: "Khaatirly",

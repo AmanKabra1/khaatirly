@@ -92,3 +92,13 @@ The installed app opens the staff screen, or asks a guest to scan the table QR.
 - Each signed-in person can change their name, mobile number and password or PIN.
 - The owner sees staff names, numbers and the last 10 changes under Manage, then Staff. Passwords and
   PINs are never shown or recorded.
+
+## Order approval and alerts (2027-01-02)
+
+- Orders wait for the owner's approval before the kitchen sees them. The owner can switch this off
+  under Manage, then Floor.
+- Each kind of news has its own sound: approval, new order, food ready, table calling, money.
+- Staff can turn on phone notifications, which arrive with the app closed. The signing key is made
+  from `JWT_SECRET`, so changing that secret means turning notifications on again.
+- Kitchen counters, a staff activity view for the owner, and a split question after paying.
+- Not built: super admin. Restaurants are created with the command line.

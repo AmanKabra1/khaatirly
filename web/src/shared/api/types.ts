@@ -1,8 +1,8 @@
 export type Diet = "veg" | "nonveg" | "egg" | "jain";
-export type OrderStatus = "placed" | "accepted" | "cooking" | "ready" | "served" | "cancelled";
+export type OrderStatus = "pending" | "placed" | "accepted" | "cooking" | "ready" | "served" | "cancelled";
 
 export interface Option { name: string; price_paise: number }
-export interface Category { id: string; name: string; position: number }
+export interface Category { id: string; name: string; position: number; station?: string }
 export interface Item {
   id: string;
   category_id: string;
@@ -23,7 +23,7 @@ export interface Order {
   cancel_reason: string | null;
   table: string | null;
   waiter: string | null;
-  lines: { name: string; qty: number; options: string[]; note: string; unit_price_paise: number }[];
+  lines: { name: string; qty: number; options: string[]; note: string; unit_price_paise: number; station?: string; ready?: boolean }[];
 }
 export interface Table { id: string; label: string; area: string; qr_token: string; pin: string | null; card_pin: string | null }
 export interface ProfileEdit { field: string; old: string; new: string; at: string }
@@ -78,7 +78,7 @@ export interface Task {
 export interface WaiterLoad { id: string; name: string; on_duty: boolean; load: number }
 export interface Board { orders_per_waiter: number; waiters: WaiterLoad[]; tasks: Task[] }
 export interface MyWork { on_duty: boolean; tasks: Task[] }
-export interface ServiceSettings { self_start: boolean; orders_per_waiter: number }
+export interface ServiceSettings { self_start: boolean; orders_per_waiter: number; approve_orders: boolean }
 export type PayMethod = "upi" | "cash" | "card";
 export interface Bill {
   id: string;
@@ -175,3 +175,8 @@ export interface Profile {
   restaurant_code: string;
 }
 export interface Festival { day: string; name: string }
+export interface Happening { at: string; table: string; what: string; by: string | null }
+export interface Activity {
+  staff: { name: string; role: string; on_duty: boolean | null; now: string[]; done_today: number }[];
+  happenings: Happening[];
+}

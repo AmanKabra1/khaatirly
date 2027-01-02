@@ -5,6 +5,7 @@ from app.models.loyalty import GiftClaim, Offer, Visitor
 from app.models.menu import Category, MenuItem
 from app.models.money import DiaryEvent, Expense
 from app.models.ordering import Order, OrderItem, RefreshToken, TableSession
+from app.models.push import PushSubscription
 from app.models.service import ServiceRequest
 from app.models.tenant import DiningTable, Restaurant, Staff
 
@@ -23,6 +24,7 @@ __all__ = [
     "Offer",
     "Order",
     "OrderItem",
+    "PushSubscription",
     "RefreshToken",
     "Restaurant",
     "ServiceRequest",

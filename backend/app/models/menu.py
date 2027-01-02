@@ -14,6 +14,8 @@ class Category(Identified, Base):
     restaurant_id: Mapped[UUID] = mapped_column(ForeignKey("restaurant.id"), index=True)
     name: Mapped[str]
     position: Mapped[int] = mapped_column(default=0)
+    # Which kitchen counter cooks this. Empty means any.
+    station: Mapped[str] = mapped_column(default="")
     archived: Mapped[bool] = mapped_column(default=False)
 
 

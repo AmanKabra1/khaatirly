@@ -2,6 +2,7 @@
 
 import secrets
 from collections import Counter
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -13,6 +14,7 @@ from app.models import DiningTable, Order, Restaurant, ServiceRequest, Staff, Ta
 from app.repositories import billing as bill_repo
 from app.repositories import ordering as order_repo
 from app.schemas.floor import Board, MyWork, ServiceSettings, Task, TaskKind, WaiterLoad
+from app.services.ordering import note_step
 
 CALLS = {
     "waiter": "Call waiter",
@@ -32,7 +34,8 @@ def _open_work(db: Session) -> list[tuple[Order | ServiceRequest, str]]:
     """Every unfinished order and call with its table name, oldest first."""
     rows = []
     for model, unfinished in (
-        (Order, Order.status.in_(order_repo.ACTIVE)),
+        # An order the owner has not approved is nobody's work yet.
+        (Order, Order.status.in_(order_repo.APPROVED)),
         (ServiceRequest, ServiceRequest.status == "open"),
     ):
         query = (
@@ -57,9 +60,12 @@ def _task(db: Session, row: Order | ServiceRequest, table: str) -> Task:
         else CALLS[row.kind]
     )
     if bill:
-        title = f"Collect \u20b9{bill.total_paise / 100:.2f}"
-        if bill.method:
-            title += f" by {bill.method.upper() if bill.method == 'upi' else bill.method}"
+        amount = f"\u20b9{bill.total_paise / 100:.2f}"
+        title = {
+            "upi": f"Check the UPI payment of {amount} on the guest's phone",
+            "card": f"Take the card machine: {amount}",
+            "cash": f"Collect {amount} cash",
+        }.get(bill.method or "", f"Collect {amount}")
     return Task(
         kind="order" if is_order else "request",
         id=row.id,
@@ -158,8 +164,11 @@ def finish(restaurant_id: UUID, waiter_id: UUID, kind: TaskKind, task_id: UUID) 
             raise Conflict("This task is no longer yours")
         if kind == "request":
             row.status = "done"
+            row.done_by = db.get_one(Staff, waiter_id).name
+            row.done_at = datetime.now(UTC)
         elif row.status == "ready":
             row.status = "served"
+            note_step(db, row, "served", waiter_id)
         else:
             raise Conflict("The kitchen has not finished this yet")
         return row.session_id
@@ -168,7 +177,11 @@ def finish(restaurant_id: UUID, waiter_id: UUID, kind: TaskKind, task_id: UUID) 
 def settings(restaurant_id: UUID) -> ServiceSettings:
     with tenant_session(restaurant_id) as db:
         row = db.get_one(Restaurant, restaurant_id)
-        return ServiceSettings(self_start=row.self_start, orders_per_waiter=row.orders_per_waiter)
+        return ServiceSettings(
+            self_start=row.self_start,
+            orders_per_waiter=row.orders_per_waiter,
+            approve_orders=row.approve_orders,
+        )
 
 
 def save_settings(restaurant_id: UUID, data: ServiceSettings) -> ServiceSettings:
@@ -176,4 +189,6 @@ def save_settings(restaurant_id: UUID, data: ServiceSettings) -> ServiceSettings
         row = db.get_one(Restaurant, restaurant_id)
         row.self_start = data.self_start
         row.orders_per_waiter = data.orders_per_waiter
+        if data.approve_orders is not None:
+            row.approve_orders = data.approve_orders
     return settings(restaurant_id)

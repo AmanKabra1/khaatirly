@@ -5,7 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.models import DiningTable, Order, TableSession
 
-ACTIVE = ("placed", "accepted", "cooking", "ready")
+APPROVED = ("placed", "accepted", "cooking", "ready")
+# Not finished, including orders still waiting for the owner.
+ACTIVE = ("pending", *APPROVED)
 
 
 def tables_with_sessions(db: Session) -> list[tuple[DiningTable, TableSession | None]]:
@@ -43,12 +45,12 @@ def orders_of_session(db: Session, session_id: UUID) -> list[Order]:
     return list(db.scalars(query))
 
 
-def kitchen_orders(db: Session) -> list[tuple[Order, str]]:
+def open_orders(db: Session, statuses: tuple[str, ...]) -> list[tuple[Order, str]]:
     query = (
         select(Order, DiningTable.label)
         .join(TableSession, TableSession.id == Order.session_id)
         .join(DiningTable, DiningTable.id == TableSession.table_id)
-        .where(Order.status.in_(ACTIVE))
+        .where(Order.status.in_(statuses))
         .order_by(Order.created_at)
     )
     return [(row[0], row[1]) for row in db.execute(query)]

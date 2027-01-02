@@ -48,8 +48,8 @@ export function BillCard({ token, bill, served }: Props) {
     <Card className="mt-4">
       <BillLines bill={bill} />
       <p className="mt-4 font-semibold">How will you pay?</p>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {WAYS.map(({ method, label, Icon }) => (
+      <div className={`mt-2 grid gap-2 ${bill.upi_link ? "grid-cols-3" : "grid-cols-2"}`}>
+        {WAYS.filter((w) => w.method !== "upi" || bill.upi_link).map(({ method, label, Icon }) => (
           <Button key={method} quiet={bill.method !== method} aria-pressed={bill.method === method}
             disabled={send.isPending} onClick={() => send.mutate(method)}
             className="flex items-center justify-center gap-2">
@@ -89,25 +89,39 @@ function UpiCode({ link, total }: { link: string; total: number }) {
 }
 
 export function PaidScreen({ bill, onDone }: { bill: Bill; onDone: () => void }) {
+  // The app cannot know who sat together, so it asks.
+  const [split, setSplit] = useState<"ask" | "yes" | "no">("ask");
   return (
     <main className="mx-auto max-w-md p-4">
       <h1 className="awning -mx-4 -mt-4 mb-6 px-5 py-6 text-center text-3xl font-semibold">Thank you!</h1>
       <p role="status" className="text-center">Your payment is received. Come again soon.</p>
       <Card className="mt-4"><BillLines bill={bill} /></Card>
       {/* Splitting happens in BaantBahi, a separate app, after the bill is settled. */}
-      <Card className="mt-4 print:hidden">
-        <p className="font-semibold">Came with friends?</p>
-        <p className="text-sm">
-          Split the {formatPaise(bill.total_paise)} in BaantBahi. The amount is filled in for you after you sign in.
-        </p>
-        <a href={`https://baantbahi.amankabra-it24.workers.dev/split?${new URLSearchParams({
-            amount: (bill.total_paise / 100).toFixed(2),
-            title: `Bill at ${bill.restaurant_name}`,
-          })}`} target="_blank" rel="noopener noreferrer"
-          className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-orange-900/30 bg-white font-semibold">
-          Split with friends
-        </a>
-      </Card>
+      {split !== "no" && (
+        <Card className="mt-4 print:hidden">
+          <p className="font-semibold">Sharing this bill with friends or family?</p>
+          {split === "ask" ? (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Button onClick={() => setSplit("yes")}>Yes, split it</Button>
+              <Button quiet onClick={() => setSplit("no")}>No, thanks</Button>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm">
+                Split the {formatPaise(bill.total_paise)} in BaantBahi, a free app. Sign in, pick your group or make one,
+                and the amount is filled in.
+              </p>
+              <a href={`https://baantbahi.amankabra-it24.workers.dev/split?${new URLSearchParams({
+                  amount: (bill.total_paise / 100).toFixed(2),
+                  title: `Bill at ${bill.restaurant_name}`,
+                })}`} target="_blank" rel="noopener noreferrer"
+                className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-orange-900/30 bg-white font-semibold">
+                Open BaantBahi
+              </a>
+            </>
+          )}
+        </Card>
+      )}
       <div className="mt-4 grid gap-2 print:hidden">
         <Button onClick={() => window.print()}>Print or save the bill</Button>
         <Button quiet onClick={onDone}>Close</Button>

@@ -8,8 +8,9 @@ const STEPS = [
   { label: "Ready", Icon: ConciergeBell },
   { label: "Served", Icon: Utensils },
 ];
-const AT: Record<OrderStatus, number> = { placed: 0, accepted: 0, cooking: 1, ready: 2, served: 3, cancelled: -1 };
+const AT: Record<OrderStatus, number> = { pending: 0, placed: 0, accepted: 0, cooking: 1, ready: 2, served: 3, cancelled: -1 };
 const SAYS: Record<OrderStatus, string> = {
+  pending: "Waiting for approval",
   placed: "Sent to the kitchen",
   accepted: "Accepted",
   cooking: "Being cooked",

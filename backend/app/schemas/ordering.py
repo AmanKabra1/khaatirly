@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-OrderStatus = Literal["placed", "accepted", "cooking", "ready", "served", "cancelled"]
+OrderStatus = Literal["pending", "placed", "accepted", "cooking", "ready", "served", "cancelled"]
 
 
 class JoinTable(BaseModel):
@@ -38,6 +38,8 @@ class LineOut(BaseModel):
     options: list[str]
     note: str
     unit_price_paise: int
+    station: str = ""
+    ready: bool = False
 
 
 class OrderOut(BaseModel):
@@ -58,6 +60,14 @@ class PlacedOrder(OrderOut):
 class StatusChange(BaseModel):
     status: OrderStatus
     reason: str = Field(default="", max_length=140)
+
+
+class StationReady(BaseModel):
+    station: str = Field(min_length=1, max_length=30)
+
+
+class StationIn(BaseModel):
+    station: str = Field(default="", max_length=30)
 
 
 class TableIn(BaseModel):

@@ -5,6 +5,7 @@ import { staffCall, staffStore } from "../../shared/api/client";
 import type { Diet, Item, Menu, Option, Staff, Table, ProfileEdit } from "../../shared/api/types";
 import { formatPaise, toPaise } from "../../shared/money";
 import { Button, Card, DietMark, ErrorText, Field } from "../../shared/ui";
+import { ActivityTab } from "./ActivityTab";
 import { BillingTab } from "./BillingTab";
 import { FloorTab } from "./FloorTab";
 import { HomeTab, useNeeds } from "./HomeTab";
@@ -30,12 +31,12 @@ const values = (event: FormEvent<HTMLFormElement>) => {
 };
 
 export function OwnerPage() {
-  const [tab, setTab] = useState<"Home" | "Floor" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi" | "Billing" | "Money & calendar">("Home");
+  const [tab, setTab] = useState<"Home" | "Floor" | "Staff activity" | "Menu" | "Offers & gifts" | "Tables" | "Staff" | "Wi-Fi" | "Billing" | "Money & calendar">("Home");
   const { total } = useNeeds();
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        {(["Home", "Floor", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi", "Billing", "Money & calendar"] as const).map((name) => (
+        {(["Home", "Floor", "Staff activity", "Menu", "Offers & gifts", "Tables", "Staff", "Wi-Fi", "Billing", "Money & calendar"] as const).map((name) => (
           <Button key={name} quiet={tab !== name} onClick={() => setTab(name)}>
             {name}{" "}
             {name === "Home" && total > 0 && (
@@ -44,7 +45,7 @@ export function OwnerPage() {
           </Button>
         ))}
       </div>
-      {tab === "Home" ? <HomeTab /> : tab === "Floor" ? <FloorTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : tab === "Wi-Fi" ? <WifiTab /> : tab === "Billing" ? <BillingTab /> : <MoneyTab />}
+      {tab === "Home" ? <HomeTab /> : tab === "Floor" ? <FloorTab /> : tab === "Staff activity" ? <ActivityTab /> : tab === "Menu" ? <MenuTab /> : tab === "Offers & gifts" ? <OffersTab /> : tab === "Tables" ? <TablesTab /> : tab === "Staff" ? <StaffTab /> : tab === "Wi-Fi" ? <WifiTab /> : tab === "Billing" ? <BillingTab /> : <MoneyTab />}
     </>
   );
 }
@@ -160,6 +161,13 @@ function MenuTab() {
               <h2 className="min-w-0 text-lg font-bold wrap-anywhere">{category.name}</h2>
               <Button quiet onClick={() => remove(`/admin/categories/${category.id}`, category.name)}>Delete category</Button>
             </div>
+            <label className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              Kitchen counter (only for big kitchens)
+              <input key={category.station} defaultValue={category.station ?? ""} maxLength={30} placeholder="Tandoor, Drinks…"
+                onBlur={(e) => e.target.value !== (category.station ?? "") &&
+                  change.mutate({ path: `/admin/categories/${category.id}/station`, method: "PUT", body: { station: e.target.value } })}
+                className="min-h-10 rounded-lg border border-orange-900/30 bg-white px-3" />
+            </label>
             {items.filter((i) => i.category_id === category.id).map((item) => (
               <Card key={item.id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 wrap-anywhere"><DietMark diet={item.diet} /> <strong>{item.name}</strong> · {formatPaise(item.price_paise)}</span>
@@ -203,10 +211,13 @@ function QrCard({ table, name, onNewPin }: { table: Table; name: string; onNewPi
   );
 }
 
+const FLOORS = ["Ground floor", "First floor", "Second floor", "Rooftop", "Garden"];
+
 function TablesTab() {
   const tables = useQuery({ queryKey: ["tables"], queryFn: () => staffCall<Table[]>("/floor/tables") });
   const change = useChange();
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const areas = [...new Set([...FLOORS, ...(tables.data?.map((t) => t.area).filter(Boolean) ?? [])])];
   return (
     <>
       {local && (
@@ -223,10 +234,19 @@ function TablesTab() {
         <Field label="New table name" name="label" required maxLength={20} />
         <Field label="Floor or area (optional)" name="area" maxLength={30} list="areas" />
         <datalist id="areas">
-          {[...new Set(tables.data?.map((t) => t.area).filter(Boolean))].map((a) => <option key={a} value={a} />)}
+          {areas.map((a) => <option key={a} value={a} />)}
         </datalist>
         <Button>Add table</Button>
         <Button type="button" quiet onClick={() => window.print()}>Print QR cards</Button>
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <span className="text-sm">Tap a floor, or type your own:</span>
+          {areas.map((a) => (
+            <Button key={a} type="button" quiet onClick={(e) => {
+              const field = e.currentTarget.form?.elements.namedItem("area");
+              if (field instanceof HTMLInputElement) field.value = a;
+            }}>{a}</Button>
+          ))}
+        </div>
       </form>
       <ErrorText error={tables.error ?? change.error} />
       {byArea(tables.data ?? []).map(([area, rows]) => (
@@ -275,7 +295,8 @@ function StaffTab() {
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => staffCall<Staff[]>("/admin/staff") });
   const change = useChange();
   return (
-    <div className="grid max-w-md gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="grid gap-3">
       <p className="text-sm">Staff sign in with restaurant code <strong>{staffStore.read()?.restaurant_code}</strong>.</p>
       <Card>
         <form className="grid gap-2" onSubmit={(e) => {
@@ -296,6 +317,9 @@ function StaffTab() {
           <Button>Add staff member</Button>
         </form>
       </Card>
+      </div>
+      <div className="grid content-start gap-3">
+      <h2 className="text-lg font-bold">Your staff ({staff.data?.length ?? 0})</h2>
       {staff.data?.map((member) => (
         <Card key={member.id} className="flex items-center justify-between gap-3">
           <div className="min-w-0 wrap-anywhere">
@@ -307,6 +331,7 @@ function StaffTab() {
             change.mutate({ path: `/admin/staff/${member.id}`, method: "DELETE" })}>Remove</Button>
         </Card>
       ))}
+      </div>
     </div>
   );
 }

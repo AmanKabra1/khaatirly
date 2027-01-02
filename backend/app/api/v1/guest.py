@@ -12,7 +12,16 @@ from app.schemas.loyalty import Phone, Welcome
 from app.schemas.menu import Menu
 from app.schemas.ordering import GuestSession, JoinTable, OrderIn, OrderOut, PlacedOrder
 from app.schemas.service import RequestIn, RequestOut, Wifi
-from app.services import billing, dispatch, game, loyalty, management, ordering, service_requests
+from app.services import (
+    billing,
+    dispatch,
+    game,
+    loyalty,
+    management,
+    ordering,
+    push,
+    service_requests,
+)
 
 router = APIRouter()
 
@@ -42,6 +51,7 @@ def place(body: OrderIn, guest: Guest, later: BackgroundTasks):
     order = ordering.place_order(guest.restaurant_id, guest.subject, body)
     dispatch.run(guest.restaurant_id)
     later.add_task(hub.publish, guest.restaurant_id, "order.created", guest.subject)
+    later.add_task(push.about_order, guest.restaurant_id, order.id)
     return order
 
 
@@ -64,6 +74,7 @@ def ring(body: RequestIn, guest: Guest, later: BackgroundTasks):
             billing.ask(guest.restaurant_id, guest.subject)
     dispatch.run(guest.restaurant_id)
     later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
+    later.add_task(push.about_calls, guest.restaurant_id, guest.subject)
     return request
 
 
@@ -101,6 +112,7 @@ def pay_with(body: PayWith, guest: Guest, later: BackgroundTasks):
     result = billing.choose_method(guest.restaurant_id, guest.subject, body.method)
     dispatch.run(guest.restaurant_id)
     later.add_task(hub.publish, guest.restaurant_id, "request.created", guest.subject)
+    later.add_task(push.about_calls, guest.restaurant_id, guest.subject)
     return result
 
 

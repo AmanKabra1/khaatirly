@@ -29,6 +29,8 @@ class Restaurant(Identified, Base):
     wifi_name: Mapped[str | None]
     wifi_password: Mapped[str | None]
     self_start: Mapped[bool] = mapped_column(default=True)
+    # Orders wait for the owner before the kitchen sees them.
+    approve_orders: Mapped[bool] = mapped_column(default=True)
     orders_per_waiter: Mapped[int] = mapped_column(default=3)
     gst_rate: Mapped[int] = mapped_column(default=5)
     discount_percent: Mapped[int] = mapped_column(default=0)

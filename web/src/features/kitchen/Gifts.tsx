@@ -3,7 +3,7 @@ import { staffCall } from "../../shared/api/client";
 import type { GiftDue } from "../../shared/api/types";
 import { Button, ErrorText } from "../../shared/ui";
 
-export function Gifts({ base = "/floor" }: { base?: "/floor" | "/waiter" }) {
+export function Gifts({ base = "/floor", act = true }: { base?: "/floor" | "/waiter"; act?: boolean }) {
   const queries = useQueryClient();
   const due = useQuery({
     queryKey: ["gifts"],
@@ -27,7 +27,7 @@ export function Gifts({ base = "/floor" }: { base?: "/floor" | "/waiter" }) {
                   <strong className="block">Table {gift.table}</strong>
                   {gift.title}
                 </span>
-                <Button disabled={given.isPending} onClick={() => given.mutate(gift.id)}>Given</Button>
+                {act && <Button disabled={given.isPending} onClick={() => given.mutate(gift.id)}>Given</Button>}
               </div>
             ))}
           </div>

@@ -16,6 +16,7 @@ from app.services import auth, ordering
 client = TestClient(app)
 PASSWORD = "test-password-123"
 TABLES = (
+    "push_subscription",
     "game_guess",
     "game_round",
     "game_player",
@@ -64,6 +65,10 @@ def _make_restaurant():
     restaurant = create_restaurant("Test Cafe", code, email, PASSWORD)
     add_sample_menu(restaurant)
     signed_in = client.post("/v1/auth/owner", json={"email": email, "password": PASSWORD})
+    # Most tests are about the kitchen onwards. Approval has its own test.
+    owner = _bearer(signed_in.json()["access_token"])
+    service = client.get("/v1/admin/service", headers=owner).json()
+    client.put("/v1/admin/service", json={**service, "approve_orders": False}, headers=owner)
     return restaurant.id, code, signed_in.json()
 
 

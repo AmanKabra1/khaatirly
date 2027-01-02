@@ -59,6 +59,11 @@ export function BillingTab() {
           });
         }}>
           <h2 className="text-lg font-bold">Bill settings</h2>
+          {!current.upi_id && (
+            <p role="status" className="rounded-lg bg-amber-100 p-3 text-sm font-medium">
+              Guests cannot pay by UPI yet. Add your UPI ID below and save, then the QR appears on their bill.
+            </p>
+          )}
           <label className="grid gap-1 text-sm font-medium">GST registration
             <select name="gst_type" defaultValue={current.gst_type} className={SELECT}>
               <option value="unregistered">Not registered (no GST)</option>

@@ -1,11 +1,12 @@
 """The bell: water, the bill, help. And the Wi-Fi details shown to seated guests."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.db import tenant_session
 from app.core.errors import NotFound
 from app.core.security import RateLimit
-from app.models import Restaurant, ServiceRequest
+from app.models import Restaurant, ServiceRequest, Staff
 from app.repositories import service as service_repo
 from app.schemas.service import RequestKind, RequestOut, Wifi
 from app.services.ordering import require_open_session
@@ -48,13 +49,16 @@ def waiting(restaurant_id: UUID) -> list[RequestOut]:
         return [_out(row, table) for row, table in service_repo.open_with_tables(db)]
 
 
-def done(restaurant_id: UUID, request_id: UUID) -> UUID:
+def done(restaurant_id: UUID, request_id: UUID, staff_id: UUID) -> UUID:
     """Returns the table session, so its phones can be told."""
     with tenant_session(restaurant_id) as db:
         row = db.get(ServiceRequest, request_id)
         if not row:
             raise NotFound("Request not found")
         row.status = "done"
+        member = db.get(Staff, staff_id)
+        row.done_by = member.name if member else None
+        row.done_at = datetime.now(UTC)
         return row.session_id
 
 

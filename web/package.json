@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "release": "tsc --noEmit && vite build --mode release && npx --prefix ../realtime wrangler deploy --config wrangler.jsonc"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^6.0.3",

@@ -11,3 +11,5 @@ __pycache__/
 .wrangler/
 .dev.vars
 .neon
+# Public server addresses for "npm run release", no secrets
+!web/.env.release
